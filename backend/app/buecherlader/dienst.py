@@ -40,7 +40,7 @@ from ..modell.buecherlader import (Abo, Geloescht, Durchgang, Katalogfilter, Lad
                                    Verzeichnisbuch, Verzeichnisseite, Zustand)
 from ..zeitfenster import ZONE, nachts
 from .ablage import Ablage, Lokal
-from .bestand import Bestand, Buchzeile, Wechsel, jetzt
+from .bestand import Bestand, Buchzeile, Wechsel
 from .bibliotheksliste import Bibliotheksliste
 from .katalog import ladedatei_aus
 from .quellen import DATEI, Ergebnis, Quelle, quelle_aus, rechnername, vereinigen
@@ -220,6 +220,10 @@ class Buecherlader(Begleiter):
             return "Keine Quelle eingeschaltet (Bibliothek, Fassungen und Laden, Quellen)"
         return ""
 
+    def _jetzt(self) -> str:
+        """Zeitpunkt nach der Uhr des Laders, an der auch die Fälligkeit gemessen wird (_naechste)."""
+        return self._uhr().isoformat(timespec="seconds")
+
     @staticmethod
     def _naechste(d: Durchgang, r: Regeln) -> datetime:
         return datetime.fromisoformat(d.begonnen) + timedelta(days=TAGE[r.durchsicht])
@@ -269,7 +273,7 @@ class Buecherlader(Begleiter):
         """Alle eingeschalteten Quellen durchsehen und ihre Vereinigungsmenge eintragen (WIKI-62). Eine Quelle, die nicht
         antwortet, fehlt in diesem Durchgang mit Hinweis; antwortet keine, ist der Durchgang gescheitert."""
         r = self._regeln()
-        begonnen, hinweise = jetzt(), []
+        begonnen, hinweise = self._jetzt(), []
         quellen = [quelle_aus(q.nr, q.art, q.name, q.adresse) for q in await self._bestand.quellen(nur_an=True)]
         ergebnisse: list[tuple[Quelle, Ergebnis]] = []
         async with self._client() as c:
@@ -291,7 +295,7 @@ class Buecherlader(Begleiter):
         await k.fortschritt(None, "Vereinigen, eintragen und vergleichen")
         vereint = vereinigen(ergebnisse)
         durchgang = await self._bestand.durchgang_eintragen(
-            Durchgang(begonnen=begonnen, beendet=jetzt(), quellen=len(ergebnisse),
+            Durchgang(begonnen=begonnen, beendet=self._jetzt(), quellen=len(ergebnisse),
                       ordner=len({v.ordner for v in vereint}), dateien=len(vereint), buecher=len({v.stamm for v in vereint}),
                       neue_buecher=0, neue_fassungen=0, erstaufnahme=False, hinweise=hinweise), vereint)
         await self._abos_pruefen("Durchsicht")
