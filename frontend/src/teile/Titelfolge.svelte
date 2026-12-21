@@ -35,13 +35,18 @@
     try {
       const neu = await seiteHolen(stoebern.buch, richtung === "vor" ? { ab: s.naechste } : { bis: s.erste });
       if (stoebern.seite !== s) return;                      // inzwischen anderswo aufgeschlagen
+      const dazu = ohneDoppel(s.eintraege, neu.eintraege);
+      // nichts Neues oder die Stelle rückt nicht weiter: in dieser Richtung ist Schluss, was die Quelle auch meldet
+      // (sonst fragte das Ende, solange es in Sicht ist, wieder und wieder dasselbe ab)
+      const vorbei = !dazu.length || (richtung === "vor" ? neu.naechste >= 0 && neu.naechste <= s.naechste
+                                                         : neu.erste >= s.erste);
       if (richtung === "vor") {
-        stoebern.seite = { ...s, eintraege: [...s.eintraege, ...ohneDoppel(s.eintraege, neu.eintraege)], naechste: neu.naechste };
+        stoebern.seite = { ...s, eintraege: [...s.eintraege, ...dazu], naechste: vorbei ? -1 : neu.naechste };
         nachgeladen = stoebern.seite;                       // als Proxy zurückgelesen, wie der Effekt ihn sieht
       } else {
         // davor eingefügt: die Stelle halten, die gerade zu sehen ist
         const hoehe = feld?.scrollHeight ?? 0;
-        stoebern.seite = { ...s, eintraege: [...ohneDoppel(s.eintraege, neu.eintraege), ...s.eintraege], erste: neu.erste };
+        stoebern.seite = { ...s, eintraege: [...dazu, ...s.eintraege], erste: vorbei ? 0 : neu.erste };
         nachgeladen = stoebern.seite;
         await tick();
         if (feld) feld.scrollTop += feld.scrollHeight - hoehe;
@@ -114,6 +119,9 @@
             ondblclick={() => onlesen(e.pfad)}>{e.titel}{#if e.pfad === seite?.hier}<span class="art">Zufallsfund</span>{/if}</button>
   {/each}
   <div class="rand" bind:this={unten}></div>
+  {#if !eintraege.length && !laedt && !fehler}
+    <div class="buchseite-laedt">Diese Quelle hat hier keine Titel zum Blättern.</div>
+  {/if}
   {#if fehler}
     <div class="buchseite-fehler"><i class="fa-solid fa-triangle-exclamation"></i>{fehler}
       <button class="knopf klein" onclick={() => (fehler = "")}><i class="fa-solid fa-rotate"></i>Erneut versuchen</button></div>
