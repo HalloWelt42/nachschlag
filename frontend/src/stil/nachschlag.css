@@ -11,7 +11,7 @@
 :root { --kopf-inhalt-breite: 76rem; --kopf-bild-hoehe: 1.9em; }
 
 /* Lesegröße aus der Grundschrift dort, wo gelesen wird (auf :root gerechnet, folgte sie der Stufe des Inhalts nicht) */
-:root { --lese-zeile: 1.7; --lese-breite: 54em; }       /* breiter als im Entwurf (Nutzer 01.11.2026: "überall zu schmal") */
+:root { --lese-zeile: 1.7; --lese-breite: 46rem; --spalte-inhalt: 14rem; --spalte-rand: 15rem; --luecke-artikel: var(--a6); }  /* Textspalte und Spalten daneben (HELF-537) */
 .artikel { --lesen: calc(var(--gross) + 2px); }
 
 /* ----- Suchfeld (Kopf, Startseite, Suchseite) ----- */
@@ -70,15 +70,22 @@
 @keyframes suchlauf { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 
 /* ----- Rahmen der Artikelseite ----- */
-.artikel-kopf { padding: var(--a3) var(--a5) var(--a2); background: var(--hg); box-shadow: 0 1px 0 var(--rand); }
+.artikel-kopf { padding: var(--a4) var(--a5) var(--a2); background: var(--hg); transition: margin-top var(--ruhig) ease; }
+/* Lesedesign: Kopf und Text in denselben Spalten (Inhalt, Text, Rand), damit Titel und Werkzeuge über dem Text fluchten */
+.artikel-kopf.mit-spalten { display: grid; grid-template-columns: var(--spalten-artikel); column-gap: var(--luecke-artikel); justify-content: center; }
+.artikel-kopf.mit-spalten > * { grid-column: text-start / rand-end; min-width: 0; }
 .pfad { display: flex; align-items: center; gap: var(--a2); font-size: var(--klein); color: var(--text-3); min-width: 0; }
 .pfad i { font-size: 0.85em; }
 .pfad b { color: var(--text-2); font-weight: 600; }
 .pfad span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.artikel-kopf h1 { margin: var(--a1) 0 0; font-size: calc(var(--seitentitel) + 6px); line-height: 1.15; font-weight: 600; letter-spacing: .005em; overflow-wrap: anywhere; }
-.werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2); margin-top: var(--a3); }
-.werkzeuge .knopf.an { background: var(--akzent-weich); color: var(--akzent); border-color: transparent; font-weight: 600; }
-.werkzeuge .rechts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--a2); align-items: center; min-width: 0; }
+.artikel-kopf h1 { margin: var(--a2) 0 0; font-size: calc(var(--seitentitel) + 12px); line-height: 1.1; font-weight: 600; letter-spacing: -.005em; overflow-wrap: anywhere; }
+/* Werkzeuge ohne Kästen: links mit Namen, rechts nur Symbole; gewählt über die Fläche */
+.werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a1); margin-top: var(--a3); margin-left: calc(-1 * var(--a3)); }
+.werkzeuge .knopf { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
+.werkzeuge .knopf:hover { background: var(--karte-2); color: var(--text); }
+.werkzeuge .knopf.an { background: var(--wahl, var(--akzent-weich)); color: var(--text); border-color: transparent; font-weight: 600; }
+.werkzeuge .rechts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--a1); align-items: center; min-width: 0; }
+.werkzeuge .rechts .wort { display: none; }
 
 /* Band: wie der Leser hierher kam (Treffer der Suche) */
 .fundband { display: flex; align-items: center; gap: var(--a3); margin: var(--a3) var(--a5) 0; padding: var(--a2) var(--a3); border-radius: var(--r2);
@@ -110,19 +117,34 @@
 
 /* ----- Der Artikel selbst (Variante A: Lesespalte). Regeln für den Fließtext gelten nur in .artikel-text, nie im
    Steckbrief daneben (sonst schlagen sie dessen eigene Abstände) ----- */
-.lesen { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--a6); padding: var(--a4) var(--a5) 0; max-width: 1680px; }
-.lesen .inhalt { position: sticky; top: var(--a4); align-self: start; max-height: calc(100vh - 260px); overflow-y: auto; }
-.lesen.ohne-inhalt { grid-template-columns: minmax(0, 1fr); }
+/* Drei Spalten wie im Entwurf 02 Lesesaal (HELF-537): Inhalt links, Text in Lesebreite, Randspalte rechts (Notizen,
+   Recherche, Über diesen Artikel). Die Spalten gelten für den Kopf des Artikels genauso (gleiche Marke), damit Titel und
+   Text fluchten. Schmaler rutscht die Randspalte unter den Text, noch schmaler fällt der Inhalt weg (Container der Seite). */
+.seite:has(> .inhalt-stufe > .artikel-kopf), [data-rahmen="inhalt"]:has(> .inhalt-stufe > .artikel-kopf) { container: artikelseite / inline-size; }
+.seite:has(> .inhalt-stufe > .artikel-kopf) { overflow: clip; }       /* der weichende Kopf verschwindet nach oben */
+.inhalt-stufe:has(> .artikel-kopf) { --spalten-artikel: [inhalt-start] var(--spalte-inhalt) [inhalt-end text-start] minmax(0, var(--lese-breite)) [text-end rand-start] var(--spalte-rand) [rand-end]; }
+.lesen { display: grid; grid-template-columns: var(--spalten-artikel); column-gap: var(--luecke-artikel); justify-content: center; padding: var(--a3) var(--a5) var(--a7); }
+/* Bänder zwischen Kopf und Text (Fundstelle, Übersetzung, Fassung) stehen in der Flucht des Textes bis zum Ende der Randspalte */
+.inhalt-stufe:has(> .artikel-kopf.mit-spalten) > .fundband {
+  --gesamt: calc(var(--spalte-inhalt) + var(--lese-breite) + var(--spalte-rand) + 2 * var(--luecke-artikel));
+  --frei: max(0px, (100% - 2 * var(--a5) - var(--gesamt)) / 2);
+  margin-left: calc(var(--a5) + var(--frei) + var(--spalte-inhalt) + var(--luecke-artikel)); margin-right: calc(var(--a5) + var(--frei)); }
+.inhalt-stufe:has(> .artikel-kopf.mit-spalten:is([data-art="frage_antwort"], [data-art="dokumentation"])) > .fundband {
+  margin-left: calc(var(--a5) + var(--spalte-inhalt) + var(--luecke-artikel)); margin-right: var(--a5); }
+.lesen > .inhalt { grid-column: inhalt; grid-row: 1 / span 2; position: sticky; top: var(--a4); align-self: start; max-height: calc(100dvh - 260px); overflow-y: auto; }
+.lesen > .artikel { grid-column: text; grid-row: 1; }
+.lesen > .rand { grid-column: rand; grid-row: 1; }
+.lesen > .blatt-titel { grid-column: text; }
 /* Frage und Antwort und Handbücher in voller Breite (WIKI-38, Nutzer 01.11.2026: "hier sollte volle breite genutzt
    werden, vor allem wegen den code und der aufteilung"): Code und Steckbrief brauchen den Platz; Enzyklopädien bleiben
    bei der Lesebreite */
-.lesen:is([data-art="frage_antwort"], [data-art="dokumentation"]) { max-width: none; }
+.inhalt-stufe:has(> .artikel-kopf:is([data-art="frage_antwort"], [data-art="dokumentation"])) {
+  --spalten-artikel: [inhalt-start] var(--spalte-inhalt) [inhalt-end text-start] minmax(0, 1fr) [text-end rand-start] var(--spalte-rand) [rand-end]; }
 .lesen:is([data-art="frage_antwort"], [data-art="dokumentation"]) .artikel { max-width: none; container-type: inline-size; }
 /* ist der Artikel schmal, stünde der Steckbrief neben einer engen Spalte aus Text und Code: dann als Block darüber */
-@container (max-width: 900px) {
-  .lesen:is([data-art="frage_antwort"], [data-art="dokumentation"]) .steckbrief { float: none; width: auto; margin: 0 0 var(--a4); }
-}
-.artikel { font-size: var(--lesen); line-height: var(--lese-zeile); color: var(--text); min-width: 0; max-width: var(--lese-breite); }
+
+.artikel { font-size: var(--lesen); line-height: var(--lese-zeile); color: var(--text); min-width: 0; }
+.artikel-text { font-family: var(--schrift-lesen, var(--schrift)); }
 /* überlange Wörter (Befehle, Pfade, Adressen) brechen um, statt die Spalte zu sprengen */
 .artikel-text { overflow-wrap: anywhere; }
 /* in Tabellen bestimmt das längste Wort die Spaltenbreite; lange Wörter trennt der Browser nach der Sprache des Buchs */
@@ -145,9 +167,10 @@
 
 /* Bilder: in der Quelle nur Vorschaubilder bis rund 330 Pixel, darum nie größer als die Datei */
 .artikel-text figure { margin: 0; }
-.artikel-text figure { width: max-content; max-width: min(100%, 300px); background: var(--flaeche); border-radius: var(--r3); padding: 6px; box-shadow: var(--schatten);
-                       float: right; clear: right; margin: .3em 0 1em 1.4em; }
-.artikel-text figure img { display: block; max-width: 100%; height: auto; border-radius: var(--r1); }
+/* Bilder nie schwebend neben dem Text (Nutzer 21.12.2026: "Bilder am Rand haben das ganze Layout kaputt gemacht"): eigene
+   Zeile in der Textspalte, Unterschrift darunter, ohne Kasten */
+.artikel-text figure { width: max-content; max-width: 100%; margin: 1.2em 0 1.4em; font-family: var(--schrift); }
+.artikel-text figure img { display: block; max-width: 100%; height: auto; border-radius: var(--r2); }
 .artikel-text figcaption { font-size: var(--klein); line-height: 1.4; color: var(--nebentext); padding: 6px 4px 2px; }
 
 /* Tabellen der Quelle: ruhig, rollen in sich statt die Seite zu verbreitern */
@@ -155,9 +178,8 @@
 .artikel-text th, .artikel-text td { padding: 5px 9px; text-align: left; vertical-align: top; box-shadow: inset 0 -1px 0 var(--rand); }
 .artikel-text th { background: var(--flaeche-2); font-weight: 600; }
 
-/* Kästen, die in der Quelle rechts schweben (etwa der Rahmen um einen Stammbaum) */
-.artikel-text table.rechts { display: table; float: right; clear: right; width: auto; max-width: min(100%, 380px); margin: .3em 0 1em 1.4em;
-                             background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); }
+/* Kästen, die in der Quelle rechts schweben (etwa der Rahmen um einen Stammbaum): hier in eigener Zeile, nie daneben */
+.artikel-text table.rechts { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1em 0 1.4em; }
 .artikel-text table.rechts > tbody > tr > td { box-shadow: none; padding: var(--a2) var(--a3); }
 
 /* Stammbäume (Vorlage Klade): Äste als Linien an Zellen, nachgezeichnet aus den Linien der Quelle */
@@ -169,21 +191,27 @@
 .artikel-text .klade td.linie-links { box-shadow: inset 2px 0 0 var(--text-3); border-radius: 0; }
 .artikel-text .klade td.linie-links.linie-unten { box-shadow: inset 2px 0 0 var(--text-3), inset 0 -2px 0 var(--text-3); border-radius: 0; }
 
-/* Steckbrief (Infobox und Taxobox der Quelle, neu gesetzt) */
-.steckbrief { float: right; width: 360px; margin: .3em 0 var(--a4) var(--a5); background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten);
-              font-size: var(--klein); line-height: 1.45; overflow: hidden; }
-.steckbrief-kopf { padding: var(--a2) var(--a3); font-size: var(--titel); font-weight: 600; background: color-mix(in srgb, var(--minze) 14%, transparent); }
-.steckbrief-unter { margin: 0; padding: 4px var(--a3) 0; color: var(--nebentext); }
-.steckbrief-bild { margin: 0; padding: var(--a2) var(--a2) 0; }
-.steckbrief-bild img { display: block; width: 100%; max-width: 330px; height: auto; margin-inline: auto; border-radius: var(--r1); }
-.steckbrief-bild figcaption { text-align: center; font-size: var(--klein); line-height: 1.4; color: var(--nebentext); padding: 6px 4px 2px; }
-.steckbrief-gruppe { margin-top: var(--a3); padding: 4px var(--a3); font-size: var(--marke); text-transform: uppercase; letter-spacing: .06em; font-weight: 600;
-                     color: var(--text-3); background: var(--flaeche-2); }
-.steckbrief-werte { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--a3); margin: var(--a2) var(--a3) var(--a3); }
+/* Steckbrief (Infobox und Taxobox der Quelle, neu gesetzt): über dem Text, nie daneben; das Bild links, die Werte rechts,
+   ohne Kasten (HELF-537, Entwurf 02) */
+.steckbrief { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--a5); align-items: start; margin: var(--a2) 0 var(--a5);
+              font-size: var(--klein); line-height: 1.45; font-family: var(--schrift); }
+.steckbrief > [role="presentation"] { display: contents; }
+.steckbrief:has(.steckbrief-bild) { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); }
+.steckbrief > *, .steckbrief > [role="presentation"] > * { grid-column: -2 / -1; }
+.steckbrief .steckbrief-bild { grid-column: 1; grid-row: 1 / span 20; }
+.steckbrief-kopf { font-size: var(--marke); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.steckbrief-unter { margin: 0; color: var(--nebentext); }
+.steckbrief-bild { margin: 0; }
+.steckbrief-bild img { display: block; width: 100%; height: auto; border-radius: var(--r2); }
+.steckbrief-bild figcaption { font-size: var(--klein); line-height: 1.4; color: var(--nebentext); padding: 6px 0 0; }
+/* Gruppen der Quelle tragen mal ein Wort ("Bezeichner"), mal eine ganze Bildunterschrift: darum ohne Versalien */
+.steckbrief-gruppe { margin-top: var(--a4); font-weight: 600; color: var(--text-2); }
+.steckbrief-werte { display: grid; grid-template-columns: minmax(7em, max-content) minmax(0, 1fr); gap: 4px var(--a4); margin: var(--a2) 0 0; }
 .steckbrief-werte dt { color: var(--text-3); }
 .steckbrief-werte dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.steckbrief-name { margin: var(--a2) var(--a3) var(--a3); font-size: var(--gross); }
+.steckbrief-name { margin: var(--a2) 0 0; font-size: var(--gross); }
 .steckbrief-name span { font-size: var(--klein); color: var(--nebentext); }
+@container (max-width: 34rem) { .steckbrief:has(.steckbrief-bild) { grid-template-columns: minmax(0, 1fr); } .steckbrief .steckbrief-bild { grid-row: auto; max-width: 22rem; } }
 
 /* Formeln: MathML, vom Browser in der Textfarbe gesetzt; abgesetzte Formeln mit eigenem Rollfeld (nie die Seite) */
 .artikel-text math { font-size: 1.08em; }
@@ -193,19 +221,39 @@
 .artikel .fundstelle { background: color-mix(in srgb, var(--petrol) 9%, transparent); box-shadow: -10px 0 0 color-mix(in srgb, var(--petrol) 9%, transparent),
                        inset 3px 0 0 var(--petrol); padding: 4px 6px 4px 10px; margin-left: -10px; border-radius: 0; }
 
-/* Über diesen Artikel: Quelle und Verweise nur auf Wunsch */
-.artikel-ueber { clear: both; margin: var(--a6) 0 var(--a5); font-size: var(--klein); color: var(--nebentext); }
-.artikel-ueber summary { display: inline-flex; align-items: center; gap: var(--a2); cursor: pointer; list-style: none; padding: 6px 12px; border-radius: var(--r2);
-                 background: var(--flaeche-2); color: var(--text-2); }
-.artikel-ueber summary::-webkit-details-marker { display: none; }
-.artikel-ueber summary span { color: var(--text-3); }
-.artikel-ueber summary span::before { content: "·"; margin-right: var(--a2); }
-.artikel-ueber dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px var(--a4); margin: var(--a3) 0 0; padding: var(--a3) var(--a4);
-            border-radius: var(--r3); background: var(--flaeche-2); line-height: 1.5; }
-.artikel-ueber dt { color: var(--text-3); }
-.artikel-ueber dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* Randspalte (HELF-537, Entwurf 02 Lesesaal): Blöcke mit Etikett in Versalien, ohne Kasten; haftet beim Rollen */
+.rand { position: sticky; top: var(--a4); align-self: start; display: flex; flex-direction: column; gap: var(--a6); font-size: var(--klein); line-height: 1.5;
+        font-family: var(--schrift); max-height: calc(100dvh - 200px); overflow-y: auto; scrollbar-width: thin; }
+.rand-block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--a2); }
+.rand-titel { margin: 0; font-family: var(--schrift); font-size: var(--marke); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.rand-titel .zahl { margin-left: .4em; font-family: var(--schrift-zahl); }
+.rand-text { margin: 0; color: var(--text-2); }
+.verweis-knopf { display: inline-flex; align-items: center; gap: var(--a2); padding: 2px 0; border: 0; background: none; font: inherit; font-weight: 600;
+                 color: var(--akzent); cursor: pointer; }
+.verweis-knopf:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rand .notiz-karte { padding: 0; background: none; }
+.rand .notiz-karte:hover { background: none; color: var(--akzent); }
+/* Bezeichnung über dem Wert (Nutzer 21.12.2026: "übereinander aus Platzgründen"): die schmale Spalte gehört dem Wert */
+.artikel-ueber dl { display: flex; flex-direction: column; margin: 0; width: 100%; }
+.artikel-ueber dt { color: var(--text-3); font-size: var(--marke); }
+.artikel-ueber dd + dt { margin-top: var(--a3); }
+.artikel-ueber dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--text-2); }
 .artikel-ueber dd a { color: var(--verweis); }
-.artikel-ueber ul { margin: 0; padding-left: 1.2em; }
+/* Verweise ins Netz: je eine Zeile, lange Adressen enden mit Auslassung statt in Buchstabentürmen */
+.artikel-ueber dd li a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artikel-ueber ul { margin: 0; padding-left: 1.1em; }
+/* schmaler: die Randspalte unter den Text, ohne Haften; noch schmaler fällt der Inhalt weg */
+@container artikelseite (max-width: 72rem) {
+  .inhalt-stufe:has(> .artikel-kopf) { --spalte-rand: 0px; }
+  .lesen > .rand { grid-column: text; grid-row: 2; position: static; max-height: none; overflow: visible; margin-top: var(--a6);
+                   display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--a5); }
+  .werkzeuge .knopf .wort { display: none; }       /* schmaler: Werkzeuge nur als Symbole, Namen im Hinweis */
+}
+@container artikelseite (max-width: 62rem) {
+  .inhalt-stufe:has(> .artikel-kopf) { --spalte-inhalt: 0px; }
+  .lesen > .inhalt { display: none; }
+  .inhalt-stufe:has(> .artikel-kopf) { --luecke-artikel: 0px; }
+}
 
 /* Originalansicht: die Seite des Buchs unverändert, mit ihren Skripten auf eigener Herkunft (WIKI-85); sie rollt selbst,
    wie in einem eigenen Browserfenster */
@@ -731,10 +779,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .notiz-bearbeiten .gespeichert.fehlt { color: var(--gefahr); }
 .notiz-bearbeiten .notiz-knoepfe { display: flex; flex-wrap: wrap; gap: var(--a2); }
 .notiz-bearbeiten .fundband { margin: 0; flex-wrap: wrap; }
-.deine-notizen { clear: both; margin-top: var(--a6); display: flex; flex-direction: column; gap: var(--a2); }
-.deine-notizen h2 { display: flex; align-items: center; gap: var(--a2); margin: 0 0 var(--a2); font-size: var(--titel); font-weight: 600; }
-.deine-notizen h2 i { color: var(--akzent); }
-.deine-notizen h2 .zahl { font-family: var(--schrift-zahl); font-size: var(--marke); color: var(--text-3); font-weight: 400; }
 .notiz-karte { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: var(--a2) var(--a3); border: 0; background: var(--flaeche); color: var(--text);
                font: inherit; font-size: var(--klein); text-align: left; cursor: pointer; box-shadow: inset 3px 0 0 var(--akzent-flaeche); border-radius: 0; overflow-wrap: anywhere; }
 .notiz-karte:hover { background: var(--flaeche-2); }
@@ -762,7 +806,7 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .notiz-eintrag .text.ohne-text { color: var(--text-3); font-style: italic; font-size: var(--klein); }
 .notiz-eintrag .wo { grid-column: 1; display: flex; flex-wrap: wrap; gap: var(--a1) var(--a3); font-size: var(--marke); color: var(--text-3); }
 .notiz-eintrag .wo span { display: inline-flex; gap: 5px; align-items: center; }
-.notiz-eintrag .wo .zahl { font-family: var(--schrift-zahl); }
+.notiz-eintrag .wo .zahl { font-family: var(--schrift-zahl); min-width: 3.2em; }       /* Datum vorn, fest breit: der Ort beginnt in jeder Notiz gleich */
 .notiz-eintrag .notiz-aktionen { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 4px; align-self: start; }
 .notiz-eintrag .notiz-aktionen .rund { background: transparent; color: var(--text-3); }
 .notiz-eintrag .notiz-aktionen .rund:hover { color: var(--text); background: var(--flaeche-2); }
@@ -1039,11 +1083,8 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 @media (max-width: 1180px) {
   .themen-seite { grid-template-columns: 240px minmax(0, 1fr); }
   .zufall-buehne.mit-eben, .buch-blaettern { grid-template-columns: minmax(0, 1fr); }
-  .lesen { grid-template-columns: minmax(0, 1fr); }
-  .lesen .inhalt { display: none; }
 }
 @media (max-width: 960px) {
-  .steckbrief { float: none; width: auto; max-width: 420px; margin: 0 0 var(--a4); }
   .werkzeuge .knopf .wort { display: none; }
 }
 @media (max-width: 900px) {
@@ -1056,9 +1097,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
   .suchseite.zeigt-quellen > .rollfeld { display: none; }
 }
 @media (max-width: 700px) {
-  .artikel-text figure, .artikel-text table.rechts { float: none; margin: 0 auto 1em; }
-  /* Diagramme (Stammbaum) sind breiter als ein Telefon: eigenes Rollfeld, nie die Seite */
-  .artikel-text table.rechts { display: block; max-width: 100%; overflow-x: auto; }
   /* Datentabellen (WIKI-18): ab drei Spalten bekommt jede Spalte Mindestbreite, die Tabelle ihr eigenes Rollfeld;
      sonst würden alle Spalten auf Telefonbreite gequetscht und Wörter mehrfach umbrochen */
   .artikel-text table:not(.rechts):has(tr > :nth-child(3)) { display: block; max-width: 100%; overflow-x: auto; }
@@ -1087,7 +1125,8 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
   /* Code am Telefon umbrechen statt seitlich zu wischen (Nutzer: keine seitliche Rollerei) */
   .beispiel pre, .artikel-text pre.codeblock, .signatur { white-space: pre-wrap; overflow-wrap: anywhere; }
   .start-innen { --start-rand: 0px; }          /* den Seitenrand am Telefon gibt die Schale, nur einmal */
-  .treffer .marken { margin-left: 0; }
+  .treffer .marken { margin-left: 0; flex-basis: 100%; }       /* eigene Zeile unter dem Titel, in jedem Treffer gleich */
+  .exp-datei > span:not(.rechts) { flex-basis: 100%; }
   .notizblatt { left: 0; right: 0; bottom: 0; width: auto; max-height: 82dvh; border-radius: 18px 18px 0 0;
                 padding: var(--a2) var(--a4) calc(var(--a4) + env(safe-area-inset-bottom)); }
   .notizblatt .blatt-griff { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--rand-stark); margin: 0 auto; }
@@ -1123,7 +1162,7 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
   .zufall-gross { grid-template-columns: minmax(0, 1fr); }
   .zufall-gross .koerper { padding: var(--a3) var(--a4) var(--a4); }
   .zufall-knoepfe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .zufall-knoepfe .knopf { justify-content: center; }
+  .zufall-knoepfe .knopf { justify-content: flex-start; }
   .stoebern-seite .abschnitt-kopf { flex-wrap: wrap; row-gap: 2px; }
   .stoebern-seite .abschnitt-kopf .neben { flex-basis: 100%; }
   .pfad-leiste .rechts { margin-left: 0; }
@@ -1190,34 +1229,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .inhalt-tafel li.aktiv a { background: var(--flaeche-2); color: var(--text); font-weight: 600; }
 .inhalt-tafel .nr { font-family: var(--schrift-zahl); color: var(--text-3); min-width: 1.2em; }
 
-/* Ansicht B (WIKI-7, Entwurf artikel-b.html): rechts die Wissensleiste mit Reitern. Sie braucht Platz: ab 1500 px mit
-   Inhalt links, ab 1180 px ohne; schmaler wie A (Steckbrief und Notizen wieder im Text). */
-.wissen { display: none; }
-@media (min-width: 1180px) {
-  .lesen.mit-wissen { grid-template-columns: minmax(0, 1fr) 340px; max-width: none; }
-  .lesen.mit-wissen .inhalt { display: none; }
-  .lesen.mit-wissen .artikel > .steckbrief, .lesen.mit-wissen .deine-notizen { display: none; }
-  .wissen { display: flex; flex-direction: column; position: sticky; top: var(--a4); align-self: start; min-height: 0;
-    max-height: calc(100dvh - 240px); border-radius: var(--r3); background: var(--leiste); box-shadow: 0 0 0 1px var(--rand); }
-}
-@media (min-width: 1500px) {
-  .lesen.mit-wissen { grid-template-columns: 240px minmax(0, 1fr) 360px; }
-  .lesen.mit-wissen.ohne-inhalt { grid-template-columns: minmax(0, 1fr) 360px; }
-  .lesen.mit-wissen .inhalt { display: block; }
-}
-.wissen .reiter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: var(--a1) var(--a2) 0;
-  box-shadow: inset 0 -1px 0 var(--rand); }
-.wissen .reiter button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 7px; border: 0;
-  border-radius: var(--r2) var(--r2) 0 0; background: transparent; color: var(--text-2); font: inherit; font-size: var(--klein); cursor: pointer; }
-.wissen .reiter button i { font-size: 16px; color: var(--text-3); }
-.wissen .reiter button.aktiv { color: var(--text); font-weight: 600; background: var(--flaeche); }
-.wissen .reiter button.aktiv i { color: var(--akzent); }
-.wissen .reiter .zahl { font-family: var(--schrift-zahl); font-size: var(--marke); color: var(--text-3); font-weight: 400; }
-.wissen-inhalt { overflow-y: auto; min-height: 0; padding: var(--a3); display: flex; flex-direction: column; gap: var(--a2); }
-.wissen .steckbrief { float: none; width: auto; margin: 0; box-shadow: none; }
-.wissen-medien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a2); }
-.wissen-medien button { padding: 0; border: 0; border-radius: var(--r2); overflow: hidden; background: var(--flaeche-2); cursor: zoom-in; aspect-ratio: 4 / 3; }
-.wissen-medien img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* Startseite B (WIKI-7, Entwurf start-b.html): wie ein Magazin. Oben links groß der Artikel für heute, rechts Weiterlesen
    und Merkzettel als Listen; darunter das Thema als Reihe, Stöbern und Bibliothek über die ganze Breite. */

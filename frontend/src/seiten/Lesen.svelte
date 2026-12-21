@@ -21,7 +21,7 @@
   import { gemerkt, lesestandMelden, meins, meinsLaden, merken, notieren, notizLoeschen, vergessen, verlaufHolen, vorliebeSetzen, wann,
            type Notiz, type NotizNeu } from "../lib/meins.svelte";
   import { markieren, stelleAus, type Stelle } from "../lib/stellen";
-  import { geraet } from "appkern-oberflaeche";
+  import { geraet, kopfZustand } from "appkern-oberflaeche";
   import NotizBlatt from "../teile/NotizBlatt.svelte";
   import ThemaWahl from "../teile/ThemaWahl.svelte";
   import Kategorienbaum from "../teile/Kategorienbaum.svelte";
@@ -88,22 +88,12 @@
     : artikel.rubrik_pfad ? lesenZiel(artikel.buch, artikel.rubrik_pfad)
     : `${lesenZiel(artikel.buch, buch.startseite)}?filter=${encodeURIComponent(artikel.rubrik)}`);
   const uebersetzbar = $derived(!!ue && ue.zustand !== "nicht_noetig" && ue.zustand !== "nicht_moeglich");
-  // Ansicht C (WIKI-7): nur das Blatt, über der Schale; Werkzeuge schwebend, Inhalt als Tafel auf Abruf
+  // Fokus (Ansicht C, WIKI-7; HELF-537): nur der Artikel mit Bildern, über der Schale; Werkzeuge schwebend, Inhalt als
+  // Tafel auf Abruf. Taste F schaltet um, Escape beendet ihn
   const nurBlatt = $derived(leseansicht.wert === "c" && artikel?.darstellung === "lesedesign" && !zeigeOriginal);
   let inhaltTafel = $state(false);
-  // Ansicht B (WIKI-7): rechts die Wissensleiste mit Reitern; Medien erst, wenn ihr Reiter offen ist
-  const mitWissen = $derived(leseansicht.wert === "b" && artikel?.darstellung === "lesedesign" && !zeigeOriginal);
-  let reiter = $state<"steckbrief" | "notizen" | "medien">("steckbrief");
-  const reiterJetzt = $derived(reiter === "steckbrief" && !artikel?.steckbrief ? "notizen" : reiter);
-  let wissenMedien = $state.raw<Medium[] | null>(null);
-  $effect(() => {
-    const a = artikel;
-    if (!mitWissen || reiterJetzt !== "medien" || !a) return;
-    let aktuell = true;
-    wissenMedien = null;
-    medienImArtikel(a.buch, a.pfad).then((m) => aktuell && (wissenMedien = m)).catch(() => aktuell && (wissenMedien = []));
-    return () => { aktuell = false; };
-  });
+  // Randspalte (HELF-537): Notizen, Recherche, Über diesen Artikel; im Fokus nicht
+  const mitRand = $derived(!nurBlatt && artikel?.darstellung === "lesedesign" && !zeigeOriginal);
   const restMinuten = $derived(Math.max(1, Math.round((woerter * (1 - anteil)) / WOERTER_JE_MINUTE)));
 
   // Lesegröße dieses Buchs auf diesem Gerät (WIKI-29) als Zoom des Lesebereichs, auch in der Originalseite
@@ -916,6 +906,17 @@
   let rahmen = $state<HTMLIFrameElement>();
   const kopfSchmal = $derived(artikel?.darstellung === "original");
   let kopfOffen = $state(false);
+  // Der Kopf des Artikels weicht mit dem Kopf der Schale beim Rollen (HELF-537); am Telefon rollt er im Inhalt mit
+  let kopfHoehe = $state(0);
+  const kopfWeg = $derived(kopfZustand.eingeklappt && !geraet.mobil && !kopfOffen);
+  // Fokus mit der Taste F, beenden mit Escape; nicht beim Schreiben und nicht mit Sondertasten
+  function fokusTaste(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey || artikel?.darstellung !== "lesedesign" || zeigeOriginal) return;
+    const ziel = e.target as HTMLElement | null;
+    if (ziel?.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key === "Escape" && nurBlatt && !blatt && !bilder && !menue) { ansichtMerken("a"); e.preventDefault(); }
+    else if ((e.key === "f" || e.key === "F") && !e.shiftKey) { ansichtMerken(nurBlatt ? "a" : "c"); e.preventDefault(); }
+  }
   const rahmenAdresse = $derived(zeigeOriginal && artikel?.original
     ? rahmenZiel(artikel.original, zusatz.get("abfrage") ?? "", anker || artikel.anker) : "");
 
@@ -982,7 +983,9 @@
 {:else}
   <!-- Bücher, die nur im Original laufen (eigene Seite mit eigener Bedienung, WIKI-85): der Kopf ist eine schmale Zeile mit
        dem Pfad, Titel und Werkzeuge klappt ein Knopf auf (wie ein Menü), damit die Seite fast die ganze Fläche hat -->
-  <div class="artikel-kopf" class:schmal={kopfSchmal} class:offen={kopfOffen}>
+  <div class="artikel-kopf" class:schmal={kopfSchmal} class:offen={kopfOffen} class:mit-spalten={artikel.darstellung === "lesedesign" && !zeigeOriginal}
+       data-art={buch?.art} bind:offsetHeight={kopfHoehe} inert={kopfWeg || undefined}
+       style:margin-top={kopfWeg ? `-${kopfHoehe}px` : null}>
     <!-- der Pfad ist anklickbar (WIKI-49): Quelle zur Startseite, Rubrik zu ihrer Seite (oder gefiltert auf der Startseite),
          der Titel nach oben -->
     <nav class="pfad" aria-label="Pfad"><i class="fa-solid fa-book"></i>
@@ -1045,10 +1048,8 @@
                               ...fassungen.optionen.map((f) => ({ wert: f, titel: `Meine Fassung: ${fassungen!.produkt} ${f}` }))]} />
         {/if}
         {#if artikel.darstellung === "lesedesign" && !zeigeOriginal}
-          <!-- am Telefon hat die Wissensleiste keinen Platz: dort nur A und C -->
-          <Auswahl wert={geraet.mobil && leseansicht.wert === "b" ? "a" : leseansicht.wert} symbol="fa-table-columns"
-                   titel="Ansicht, bleibt auf diesem Gerät eingestellt" onwahl={ansichtMerken}
-                   optionen={geraet.mobil ? ANSICHTEN.filter((a) => a.wert !== "b") : ANSICHTEN} />
+          <button class="knopf" title="Fokus: nur der Artikel mit Bildern (Taste F)" aria-label="Fokus" onclick={() => ansichtMerken("c")}>
+            <i class="fa-solid fa-expand"></i><span class="wort">Fokus</span></button>
         {/if}
         {#if buch}<Lesegroesse buchName={buch.name} buchTitel={buch.titel} />{/if}
       </div>
@@ -1163,7 +1164,7 @@
             sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>
   {:else}
     <div class="rollfeld" style="padding: 0" bind:this={rollfeld}>
-      <div class="lesen" class:ohne-inhalt={!inhalt.length && !artikel.nachbarn.length} class:mit-wissen={mitWissen} data-art={buch?.art} style:zoom={zoom}>
+      <div class="lesen" class:ohne-inhalt={!inhalt.length && !artikel.nachbarn.length} class:mit-rand={mitRand} data-art={buch?.art} style:zoom={zoom}>
         {#if inhalt.length || artikel.nachbarn.length}
           <nav class="inhalt" aria-label="Inhalt">
             <div class="inhalt-titel" role="presentation" oncontextmenu={(e) => inhaltMenue(e)}>Inhalt</div>
@@ -1210,9 +1211,13 @@
               {/each}
             </nav>
           {/if}
-          {#if artikelNotizen.length}
-            <section class="deine-notizen">
-              <h2><i class="fa-solid fa-note-sticky"></i>Deine Notizen<span class="zahl">{artikelNotizen.length}</span></h2>
+
+        </article>
+        {#if mitRand}
+          <!-- Randspalte (HELF-537, Entwurf 02 Lesesaal): Notizen, Recherche und Über diesen Artikel; schmaler unter dem Text -->
+          <aside class="rand" aria-label="Zum Artikel">
+            <section class="rand-block">
+              <h2 class="rand-titel">Notizen{#if artikelNotizen.length}<span class="zahl">{artikelNotizen.length}</span>{/if}</h2>
               {#each artikelNotizen as n (n.id)}
                 <button class="notiz-karte" onclick={() => notizZeigen(n)}>
                   {#if n.zitat}<span class="zitat">"{n.zitat}"</span>{/if}
@@ -1220,75 +1225,41 @@
                   <span class="wann">{wann(n.geaendert)} · {n.zitat ? `Abschnitt ${n.abschnitt || "Einleitung"}` : "am ganzen Artikel"}</span>
                 </button>
               {/each}
+              <button class="verweis-knopf" onclick={notizZumArtikel}><i class="fa-solid fa-plus"></i>Notiz</button>
             </section>
-          {/if}
-          <details class="artikel-ueber" ontoggle={(e) => (e.currentTarget as HTMLDetailsElement).open && rueckverweiseLaden()}>
-            <summary><i class="fa-solid fa-circle-info"></i>Über diesen Artikel<span>Quelle, Verweise</span></summary>
-            <dl>
-              <dt>Quelle</dt><dd>{buch ? bezeichnung(buch) : artikel.buch}{buch ? `, Stand ${datum(buch.stand)}` : ""}</dd>
-              {#if buch?.beschreibung}<dt>Quelle</dt><dd>{buch.beschreibung}</dd>{/if}
-              <dt>Verweise</dt><dd>{artikel.verweise.intern} in der Quelle{artikel.verweise.ohne_ziel ? `, ${artikel.verweise.ohne_ziel} ohne Ziel in der Quelle (nur Text)` : ""}{artikel.verweise.koordinaten ? `, ${artikel.verweise.koordinaten} Orte` : ""}</dd>
-              {#if artikel.online.length}
-                <dt>Im Netz</dt>
-                <dd><ul>{#each artikel.online as o}<li><a href={o} target="_blank" rel="noopener noreferrer">{o}</a></li>{/each}</ul></dd>
-              {/if}
-              {#if hierher?.bekannt}
-                <!-- Rückverweise aus dem eigenen Index (WIKI-20) -->
-                <dt>Verweist hierher</dt>
-                <dd>{#if hierher.gesamt}<ul class="hierher">{#each hierher.seiten as s (s.pfad)}<li><a href={"/" + lesenZiel(artikel.buch, s.pfad)}
-                      onclick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); lesen(artikel!.buch, s.pfad); } }}>{s.titel}</a></li>{/each}</ul>
-                    {#if hierher.gesamt > hierher.seiten.length}<span class="blass">und {hierher.gesamt - hierher.seiten.length} weitere</span>{/if}
-                  {:else}keine Seite der Quelle{/if}</dd>
-              {/if}
-              <dt>Aufbereitet</dt><dd>Baustein {artikel.baustein === "enzyklopaedie" ? "Enzyklopädie" : artikel.baustein}</dd>
-              {#if aufDeutsch && ue?.uebersetzung}
-                <dt>Übersetzung</dt><dd>von uns, über die Leitstelle{ue.uebersetzung.modell ? ` (${ue.uebersetzung.modell})` : ""}, {wann(ue.uebersetzung.wann)}</dd>
-              {/if}
-            </dl>
-          </details>
-        </article>
-        {#if mitWissen}
-          <!-- Ansicht B: Wissensleiste neben dem Text (Entwurf artikel-b.html); unter 1180 px wie A -->
-          <aside class="wissen" aria-label="Wissen zum Artikel">
-            <div class="reiter" role="tablist">
-              {#if artikel.steckbrief}
-                <button role="tab" aria-selected={reiterJetzt === "steckbrief"} class:aktiv={reiterJetzt === "steckbrief"} onclick={() => (reiter = "steckbrief")}>
-                  <i class="fa-solid fa-id-card"></i>Steckbrief</button>
-              {/if}
-              <button role="tab" aria-selected={reiterJetzt === "notizen"} class:aktiv={reiterJetzt === "notizen"} onclick={() => (reiter = "notizen")}>
-                <i class="fa-solid fa-note-sticky"></i>Notizen{#if artikelNotizen.length}<span class="zahl">{artikelNotizen.length}</span>{/if}</button>
-              <button role="tab" aria-selected={reiterJetzt === "medien"} class:aktiv={reiterJetzt === "medien"} onclick={() => (reiter = "medien")}>
-                <i class="fa-solid fa-images"></i>Medien</button>
-            </div>
-            <div class="wissen-inhalt">
-              {#if reiterJetzt === "steckbrief" && artikel.steckbrief}
-                <div class="steckbrief">
-                  <div class="steckbrief-kopf" class:code-titel={artikel.steckbrief.code}>{artikel.steckbrief.titel}</div>
-                  <div role="presentation" onclick={klick} onkeydown={() => {}}>{@html artikel.steckbrief.html}</div>
-                </div>
-              {:else if reiterJetzt === "notizen"}
-                {#each artikelNotizen as n (n.id)}
-                  <button class="notiz-karte" onclick={() => notizZeigen(n)}>
-                    {#if n.zitat}<span class="zitat">"{n.zitat}"</span>{/if}
-                    <span class="text">{n.text || "Markierung ohne Notiz"}</span>
-                    <span class="wann">{wann(n.geaendert)} · {n.zitat ? `Abschnitt ${n.abschnitt || "Einleitung"}` : "am ganzen Artikel"}</span>
-                  </button>
-                {:else}
-                  <p class="leer-hinweis">Noch keine Notizen zu diesem Artikel. Für eine Stelle den Text markieren, für den ganzen Artikel oben "Notiz".</p>
-                {/each}
-              {:else if wissenMedien === null}
-                <div class="laden">Lädt ...</div>
-              {:else if !wissenMedien.length}
-                <p class="leer-hinweis">Keine Bilder in diesem Artikel.</p>
-              {:else}
-                <div class="wissen-medien">
-                  {#each wissenMedien as m, i (m.bild)}
-                    <button title={m.unterschrift} onclick={() => (bilder = { medien: wissenMedien!, start: i })}>
-                      <img src={m.bild} alt={m.unterschrift} loading="lazy" decoding="async" /></button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
+            {#if artikel.belege.length || artikel.quelle_url}
+              <section class="rand-block">
+                <h2 class="rand-titel">Recherche</h2>
+                <p class="rand-text">{recherche.an ? "An: Markierungen und Notizen nehmen ihre Belege mit." : "Aus: Notizen ohne Belege."}</p>
+                <button class="verweis-knopf" onclick={rechercheUmschalten}><i class="fa-solid fa-graduation-cap"></i>{recherche.an ? "Recherche beenden" : "Belege sammeln"}</button>
+              </section>
+            {/if}
+            <section class="rand-block artikel-ueber">
+              <h2 class="rand-titel">Über diesen Artikel</h2>
+              <dl>
+                <dt>Quelle</dt><dd>{buch ? bezeichnung(buch) : artikel.buch}{buch ? `, Stand ${datum(buch.stand)}` : ""}</dd>
+                {#if buch?.beschreibung}<dt>Quelle</dt><dd>{buch.beschreibung}</dd>{/if}
+                <dt>Verweise</dt><dd>{artikel.verweise.intern} in der Quelle{artikel.verweise.ohne_ziel ? `, ${artikel.verweise.ohne_ziel} ohne Ziel in der Quelle (nur Text)` : ""}{artikel.verweise.koordinaten ? `, ${artikel.verweise.koordinaten} Orte` : ""}</dd>
+                {#if artikel.online.length}
+                  <dt>Im Netz</dt>
+                  <dd><ul>{#each artikel.online as o}<li><a href={o} target="_blank" rel="noopener noreferrer">{o}</a></li>{/each}</ul></dd>
+                {/if}
+                {#if !hierher}
+                  <dt>Verweist hierher</dt><dd><button class="verweis-knopf" onclick={rueckverweiseLaden}>Seiten zeigen</button></dd>
+                {:else if hierher.bekannt}
+                  <!-- Rückverweise aus dem eigenen Index (WIKI-20) -->
+                  <dt>Verweist hierher</dt>
+                  <dd>{#if hierher.gesamt}<ul class="hierher">{#each hierher.seiten as s (s.pfad)}<li><a href={"/" + lesenZiel(artikel.buch, s.pfad)}
+                        onclick={(e) => { if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); lesen(artikel!.buch, s.pfad); } }}>{s.titel}</a></li>{/each}</ul>
+                      {#if hierher.gesamt > hierher.seiten.length}<span class="blass">und {hierher.gesamt - hierher.seiten.length} weitere</span>{/if}
+                    {:else}keine Seite der Quelle{/if}</dd>
+                {/if}
+                <dt>Aufbereitet</dt><dd>Baustein {artikel.baustein === "enzyklopaedie" ? "Enzyklopädie" : artikel.baustein}</dd>
+                {#if aufDeutsch && ue?.uebersetzung}
+                  <dt>Übersetzung</dt><dd>von uns, über die Leitstelle{ue.uebersetzung.modell ? ` (${ue.uebersetzung.modell})` : ""}, {wann(ue.uebersetzung.wann)}</dd>
+                {/if}
+              </dl>
+            </section>
           </aside>
         {/if}
       </div>
@@ -1301,7 +1272,7 @@
         <span class="buch"><Buchmarke kennung={artikel.buch} symbol={false} /></span>
         {#if aufDeutsch}<span class="pille-uebersetzt" title="Von uns übersetzt; Code, Namen und Zahlen unverändert"><i class="fa-solid fa-language"></i>übersetzt</span>{/if}
         <div class="rechts">
-          <button class="rund" title="Zurück zur Ansicht mit Schale" onclick={() => ansichtMerken("a")}><i class="fa-solid fa-table-columns"></i></button>
+          <button class="rund" title="Fokus beenden (Escape)" aria-label="Fokus beenden" onclick={() => ansichtMerken("a")}><i class="fa-solid fa-compress"></i></button>
         </div>
         <span class="fortschritt" style:width="{Math.round(anteil * 100)}%"></span>
       </header>
@@ -1334,8 +1305,8 @@
         {/if}
         {#if buch}<Lesegroesse buchName={buch.name} buchTitel={buch.titel} />{/if}
         <span class="trenner"></span>
-        <button class="knopf still" title="Zurück zur Ansicht mit Schale" onclick={() => ansichtMerken("a")}>
-          <i class="fa-solid fa-table-columns"></i><span class="wort">Schale</span></button>
+        <button class="knopf still" title="Fokus beenden (Escape)" onclick={() => ansichtMerken("a")}>
+          <i class="fa-solid fa-compress"></i><span class="wort">Fokus aus</span></button>
       </div>
     {/if}
   {/if}
@@ -1344,7 +1315,7 @@
 </div>
 
 <svelte:document onselectionchange={auswahlGeaendert} />
-<svelte:window onmessage={rahmenNachricht} />
+<svelte:window onmessage={rahmenNachricht} onkeydown={fokusTaste} />
 {#if menue}
   <Kontextmenue x={menue.x} y={menue.y} titel={menue.titel} punkte={menue.punkte} onzu={() => (menue = null)} />
 {/if}

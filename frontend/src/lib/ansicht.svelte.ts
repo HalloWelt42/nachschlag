@@ -1,11 +1,10 @@
-// Leseansicht je Gerät (WIKI-7, Entwürfe artikel-a, -b und -c): A wie gewohnt in der Schale, B dazu rechts die
-// Wissensleiste (Steckbrief, Notizen, Medien; auf schmalen Schirmen wie A), C nur das Blatt (ohne Schale, Werkzeuge
-// schwebend unten, Inhalt als Tafel). Gilt für Seiten im Lesedesign.
+// Leseansicht je Gerät (WIKI-7; HELF-537, Entwurf 02 Lesesaal): A Standard mit Inhalt links und Randspalte rechts
+// (Notizen, Recherche, Über diesen Artikel), C Fokus (nur der Artikel mit Bildern, Werkzeuge schwebend unten, Inhalt
+// als Tafel). Die frühere Wissensleiste (B) ging in der Randspalte auf; eine gemerkte B gilt als Standard.
 import type { Vorleseumfang } from "./mitlesen";
 
-export type Leseansicht = "a" | "b" | "c";
-export const ANSICHTEN: { wert: Leseansicht; titel: string }[] = [
-  { wert: "a", titel: "Mit Schale" }, { wert: "b", titel: "Mit Wissensleiste" }, { wert: "c", titel: "Nur das Blatt" }];
+export type Leseansicht = "a" | "c";
+export const ANSICHTEN: { wert: Leseansicht; titel: string }[] = [{ wert: "a", titel: "Standard" }, { wert: "c", titel: "Fokus" }];
 const SCHLUESSEL = "nachschlag.leseansicht";
 
 function gemerkt(): Leseansicht {
