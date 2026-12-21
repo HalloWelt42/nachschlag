@@ -13,7 +13,7 @@ from appkern.auftraege import Auftraege
 
 from ..bibliothek import Bibliothek, BuchFehlt
 from ..modell.buch import Art
-from . import abfrage
+from . import abfrage, wiki
 from .ablage import Katalogablage
 from .job import ART
 from .modelle import Entscheidung, Kategorieansicht, Katalogbaum, Katalogstand
@@ -22,7 +22,7 @@ from .zaehlen import zaehlen
 
 
 def router(geruest: Geruest, ablage: Katalogablage, bibliothek: Bibliothek, auftraege: Auftraege,
-           an: Callable[[], bool], schwelle: Callable[[], float]) -> APIRouter:
+           an: Callable[[], bool], schwelle: Callable[[], float], kategoriedatei: abfrage.Kategoriedatei) -> APIRouter:
     r = APIRouter(prefix="/api/v1/katalog", tags=["katalog"], dependencies=[geruest.pflicht])
 
     @r.get("", response_model=Katalogstand, summary="Stand des Katalogs je Art")
@@ -42,7 +42,8 @@ def router(geruest: Geruest, ablage: Katalogablage, bibliothek: Bibliothek, auft
                         buch: str = Query("", max_length=400, description="nur Artikel dieser Fassung"),
                         ab: int = Query(0, ge=0), anzahl: int = Query(50, ge=1, le=200)) -> Kategorieansicht:
         try:
-            return await asyncio.to_thread(abfrage.kategorie, ablage, art, kennung, schwelle(), buch, ab, anzahl)
+            return await asyncio.to_thread(abfrage.kategorie, ablage, art, kennung, schwelle(), kategoriedatei,
+                                           buch, ab, anzahl)
         except abfrage.KeineKategorie as f:
             raise HTTPException(404, "Keine solche Kategorie") from f
 
@@ -57,11 +58,15 @@ def router(geruest: Geruest, ablage: Katalogablage, bibliothek: Bibliothek, auft
 
         def schreiben() -> None:
             fassungen = abfrage.fassungen(ablage, art, buchname)
+            wikis = {f: datei for f in fassungen if abfrage.wikifassung(ablage, art, f) and (datei := kategoriedatei(f))}
             with ablage.datei(art) as v:
                 entscheiden(v, buchname, fassungen, e.pfad, e.kategorie, e.urteil)
+                for fassung, datei in wikis.items():
+                    if (seite := wiki.seitennummer(datei, e.pfad)) is not None:
+                        wiki.entscheiden(v, fassung, seite, e.kategorie, e.urteil)
                 if e.urteil == "nein":
                     zaehlen(v)
-                    v.commit()
+                v.commit()
         await asyncio.to_thread(schreiben)
 
     return r

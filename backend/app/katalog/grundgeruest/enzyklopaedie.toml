@@ -8,8 +8,13 @@ name = "Natur"
 symbol = "fa-leaf"
 synonyme = ["Nature", "Lebewesen", "Organismen"]
 unter = [
-  { kennung = "tiere", name = "Tiere", synonyme = ["Tier", "Animals", "Animal", "Fauna", "Zoologie", "Zoology"] },
-  { kennung = "pflanzen", name = "Pflanzen", synonyme = ["Pflanze", "Plants", "Flora", "Botanik", "Botany"] },
+  # Tiere: über die Systematik, nicht über die Zoologie (die enthält Immunologie, Neurobiologie und Verhalten); die
+  # Systematik ist tief, daher Anker auf mittlerer Ebene (Wirbeltiere > Vögel > ... > Drosseln liegt in Reichweite)
+  { kennung = "tiere", name = "Tiere", synonyme = ["Tier", "Animals", "Animal", "Fauna", "Vielzellige Tiere", "Wirbeltiere",
+    "Vertebrates", "Gliederfüßer", "Arthropods", "Sechsfüßer", "Insekten", "Insects", "Weichtiere", "Molluscs", "Nesseltiere",
+    "Ringelwürmer", "Fadenwürmer"] },
+  { kennung = "pflanzen", name = "Pflanzen", synonyme = ["Pflanze", "Plants", "Flora", "Botanik", "Botany", "Bedecktsamer",
+    "Angiosperms", "Nacktsamer", "Gymnosperms", "Moose", "Farne", "Baum", "Trees", "Nutzpflanze"] },
   { kennung = "pilze", name = "Pilze", synonyme = ["Pilz", "Fungi", "Mykologie"] },
   { kennung = "lebensraeume", name = "Lebensräume", synonyme = ["Ökologie", "Ecology", "Ökosystem", "Habitat"] },
 ]

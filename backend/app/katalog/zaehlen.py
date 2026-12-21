@@ -1,6 +1,7 @@
 """Artikel je Kategorie im ganzen Ast (HELF-541): jede Seite zählt in ihrer Kategorie und allen darüber einmal, auch wenn
 sie mehrfach im Ast steht. Vorberechnet, damit Übersicht und Kategorie nicht bei jedem Aufruf Zehntausende Zuordnungen
-durch den Baum tragen; neu gezählt, wenn eine Fassung fertig eingeordnet ist, eine geht oder der Nutzer verwirft."""
+durch den Baum tragen (die Wikis bringen ihre Zahlen je Buch in `wikizahl` mit); neu gezählt, wenn eine Fassung fertig
+eingeordnet ist, eine geht oder der Nutzer verwirft."""
 
 from __future__ import annotations
 
@@ -25,3 +26,6 @@ def zaehlen(v: sqlite3.Connection) -> None:
             k, tiefe = ober.get(k, ""), tiefe + 1
     v.execute("DELETE FROM zahl")
     v.executemany("INSERT INTO zahl (kennung, artikel) VALUES (?,?)", ((k, len(m)) for k, m in seiten.items()))
+    # die Wikis zählen beim Einordnen selbst (je Buch, jede Seite einmal); Seiten verschiedener Bücher sind verschieden
+    v.execute("""INSERT INTO zahl (kennung, artikel) SELECT kennung, sum(artikel) FROM wikizahl WHERE true GROUP BY kennung
+                 ON CONFLICT(kennung) DO UPDATE SET artikel = artikel + excluded.artikel""")

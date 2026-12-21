@@ -88,7 +88,8 @@ def umgebung(tmp_path: Path):
     index_bauen(tmp_path, "php_en_all_2026-01", DOKU)
     bib = Bibliothek([buch("php_en_all_2026-01", "php_en_all")])
     auftraege, ablage = Auftraege(), Katalogablage(lambda: str(tmp_path))
-    j = Katalogjob(auftraege, ablage, Eigenindizes(lambda: str(tmp_path)), bib, lambda: True)
+    j = Katalogjob(auftraege, ablage, Eigenindizes(lambda: str(tmp_path)), Eigenindizes(lambda: str(tmp_path / "kategorien")),
+                   bib, lambda: True)
     return j, auftraege, ablage, bib, tmp_path
 
 
@@ -102,10 +103,10 @@ async def test_ordnet_ein_und_zaehlt_jeden_artikel_einmal(umgebung):
     baum = {o.kennung: o for o in abfrage.baum(ablage, "dokumentation").ober}
     assert baum["sprachen"].artikel == 2                            # PHP und der Vorschlag JavaScript
     assert {u.name for u in baum["sprachen"].unter} == {"PHP", "JavaScript"}
-    daten = abfrage.kategorie(ablage, "dokumentation", "daten", 0.7)
+    daten = abfrage.kategorie(ablage, "dokumentation", "daten", 0.7, lambda _b: None)
     assert [p.name for p in daten.pfad] == ["Daten und Datenbanken"] and daten.gesamt == 1
     assert daten.artikel[0].titel == "json_encode" and daten.unter[0].name == "Formate"
-    vorschlaege = abfrage.kategorie(ablage, "dokumentation", abfrage.VORSCHLAEGE, 0.7)
+    vorschlaege = abfrage.kategorie(ablage, "dokumentation", abfrage.VORSCHLAEGE, 0.7, lambda _b: None)
     assert [(a.titel, a.vorschlag) for a in vorschlaege.artikel] == [("Grundlegendes JavaScript", True)]
     # fertig: nichts mehr fällig
     auftraege.eingereiht.clear()

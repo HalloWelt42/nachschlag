@@ -167,7 +167,7 @@
               <span class="katalog-meta">{buchName(a.buch)}{#if a.etikett} · {a.etikett}{/if}</span>
               {#if a.vorschlag}
                 <span class="katalog-vorschlag">
-                  <span class="katalog-marke" title="Unsicher eingeordnet ({Math.round(a.sicherheit * 100)} %): nur ein Teil des Etiketts passte">Vorschlag</span>
+                  <span class="katalog-marke" title="Unsicher eingeordnet ({Math.round(a.sicherheit * 100)} %): {a.herkunft === "wiki" ? "weiter Weg über die Kategorien des Wikis" : "nur ein Teil des Etiketts passte"}">Vorschlag</span>
                   <button class="knopf rund" title="Passt: bleibt in dieser Kategorie" aria-label="Passt" onclick={() => entscheiden(a, "ja")}><i class="fa-solid fa-check"></i></button>
                   <button class="knopf rund" title="Passt nicht: aus dieser Kategorie nehmen" aria-label="Passt nicht" onclick={() => entscheiden(a, "nein")}><i class="fa-solid fa-xmark"></i></button>
                 </span>

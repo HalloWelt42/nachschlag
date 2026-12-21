@@ -66,11 +66,25 @@ Buch. Vorschläge tragen ein Zeichen und lassen sich bestätigen oder verwerfen.
 1. Grundgerüst je Art, Etiketten aus dem eigenen Index (Rubrik, Schlagwörter, Geräteast), Faltung, Zuordnung über Namen
    und Synonyme, Ablage, Job mit Fortsetzen, Seite. Fertig (21.12.2026). Ein neuer Index einer Fassung ordnet sie bis
    Stufe 4 von vorn ein (iFixit mit 103.681 Seiten in wenigen Sekunden).
-2. Wikipedia und Klexikon über den Kategorienbaum. Sparsam (Nutzer: "ökonomisch den Speicher halten"): die Wikis bringen
-   ihre Kategorien schon in eigenen Dateien mit (englische Wikipedia 7,2 Millionen Seiten in 2,2 Millionen Kategorien,
-   1,9 GB). Der Katalog kopiert keine Seiten daraus, sondern hält nur die Zuordnung Wiki-Kategorie zu Katalog-Kategorie
-   (gefunden vom Grundgerüst abwärts über die Unterkategorien, mit begrenzter Tiefe; je Schritt weniger Sicherheit) und
-   die Zahl der Artikel je Katalog-Kategorie. Die Artikel einer Kategorie liest die Seite beim Anzeigen aus der
-   Kategoriedatei des Buchs.
+2. Wikis über ihre Kategoriedateien (`katalog/wiki.py`). Fertig für alle Wikis mit Kategoriedatei (22.12.2026); Klexikon
+   und andere ZIM ohne Kategoriedatei folgen über die Kategorieseiten im ZIM. Sparsam (Nutzer: "ökonomisch den Speicher
+   halten"): der Katalog kopiert keine Titel oder Texte, er hält je Seite nur Nummern (Katalog-Kategorie, Buch, Seite der
+   Kategoriedatei, Sicherheit) und die Zahl der Artikel je Kategorie und Buch. Titel und Pfad liest die Seite beim
+   Anzeigen aus der Kategoriedatei; jede Quelle liefert in der Ordnung der Titel, gemischt wird beim Lesen.
+   - Startpunkte sind die Wiki-Kategorien, deren Titel ein Name oder Synonym des Grundgerüsts ist. Von dort geht es bis
+     zur Tiefe 5 über die Unterkategorien; jede Wiki-Kategorie gehört zu den Zielen, die sie auf dem kürzesten Weg
+     erreicht. Die erste echte Themenkategorie des Wegs wächst als Unterkategorie; Gliederungen ("... nach ...",
+     Listen, Kategorien ohne Seiten) werden übersprungen, Kategorien über das Wiki selbst ("Wikipedia:Exzellent") und
+     über Namen ("... als Namensgeber für einen Asteroiden") tragen nichts.
+   - Eine Seite steht in den Zielen ihrer nächstgelegenen Kategorien. Gemessen an der deutschen Wikipedia (3,08
+     Millionen Seiten): ohne diese Regel stand die Hälfte aller Seiten unter Staaten, weil Länder- und Ortskategorien
+     alles über das Land enthalten; mit ihr sind 87 % eingeordnet.
+   - Sicherheit 1,0 am Startpunkt, je Schritt 0,05 weniger (Tiefe 5: 0,75). Über der Vorgabe der Schwelle sind das keine
+     Vorschläge; wer die Schwelle hebt, bekommt die weiten Wege zum Prüfen.
+   - Tiere über die Systematik (Vielzellige Tiere, Wirbeltiere, Gliederfüßer, Weichtiere ...), nicht über die Zoologie:
+     die enthält Immunologie, Neurobiologie und Verhalten und zog Chemikalien in die Tiere.
+   - Eine Fassung ordnet sich in einem Schritt ein und schreibt erst am Ende (abgebrochen bleibt der alte Stand). Auf
+     dem Mac gemessen: deutsche Wikipedia 37 s, 0,6 GB Speicher, Katalog 246 MB; eine Kategorie öffnet in 0,01 s
+     (Tiere) bis 0,7 s (Geographie, ein Fünftel aller Seiten).
 3. Lokale KI für offene Etiketten und Seiten ohne Etikett, Schwelle, Vorschläge bestätigen.
 4. Fassungswechsel: Übernahme nach Abdruck, Entscheidungen bleiben.

@@ -11,6 +11,8 @@ Indizes.
   mit dem Zeitstempel des eigenen Index und dem Fingerabdruck von Grundgerüst und Einordnung (ändert sich einer, beginnt
   die Fassung von vorn).
 - `zahl`: Artikel je Kategorie im ganzen Ast, jede Seite einmal; neu gezählt, wenn eine Fassung fertig ist.
+- Wikis (Stufe 2, `wiki.py`) halten nur Nummern: `wikiseite` (Katalog-Kategorie aus `katnr`, Buch aus `wikibuch`, Nummer
+  der Seite in der Kategoriedatei, Sicherheit) und `wikizahl` (Artikel je Kategorie und Buch im ganzen Ast).
 
 Alle Schreibzugriffe laufen über eine Verbindung je Datei (`Katalogablage.datei`); Lesen öffnet eigene."""
 
@@ -45,6 +47,13 @@ CREATE TABLE IF NOT EXISTS stand (buch TEXT PRIMARY KEY, buchname TEXT NOT NULL,
                                   ab INTEGER NOT NULL, fertig INTEGER NOT NULL, seiten INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS stand_buchname ON stand (buchname);
 CREATE TABLE IF NOT EXISTS zahl (kennung TEXT PRIMARY KEY, artikel INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS katnr (nr INTEGER PRIMARY KEY, kennung TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS wikibuch (nr INTEGER PRIMARY KEY, buch TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS wikiseite (kat INTEGER NOT NULL, buch INTEGER NOT NULL, seite INTEGER NOT NULL, sicherheit REAL NOT NULL,
+                                      PRIMARY KEY (kat, buch, seite)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS wikiseite_seite ON wikiseite (buch, seite, kat, sicherheit);
+CREATE TABLE IF NOT EXISTS wikizahl (buch INTEGER NOT NULL, kennung TEXT NOT NULL, artikel INTEGER NOT NULL,
+                                     PRIMARY KEY (buch, kennung)) WITHOUT ROWID;
 """
 
 
@@ -95,5 +104,9 @@ class Katalogablage:
         with self.datei(art) as v:
             for tabelle in ("seite", "zuordnung", "stand"):
                 v.execute(f"DELETE FROM {tabelle} WHERE buch=?", (buch,))  # noqa: S608 - feste Namen
+            if nr := v.execute("SELECT nr FROM wikibuch WHERE buch=?", (buch,)).fetchone():
+                for tabelle in ("wikiseite", "wikizahl"):
+                    v.execute(f"DELETE FROM {tabelle} WHERE buch=?", (nr[0],))  # noqa: S608 - feste Namen
+                v.execute("DELETE FROM wikibuch WHERE nr=?", (nr[0],))
             zaehlen(v)
             v.commit()
