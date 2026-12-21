@@ -44,6 +44,10 @@
   // Im Buch: seine Treffer zuerst (ein Tipp auf die Marke sucht für diese Frage in allen gleich)
   let ohneKontext = $state(false);
   const kontext = $derived(ohneKontext ? "" : kontextBuch());
+  // Wird das Feld schmal, steht statt Titel, Flagge und "zuerst" nur ein kurzes Label (Titel bis zum ersten Gedankenstrich
+  // oder Doppelpunkt); alles Übrige nennt der Hinweis (HELF-537: "nur bei hover mehr infos")
+  const kontextName = $derived(kontext ? buchName(kontext) : "");
+  const kontextKurz = $derived(kontextName.split(/\s+[-\u2013\u2014:(]\s*|:\s+/)[0] || kontextName);
   $effect(() => {
     void kontextBuch();
     ohneKontext = false;                                  // neuer Ort: wieder mit seinem Buch
@@ -184,9 +188,10 @@
     <input name="frage" bind:this={feld} bind:value={frage} type="search" placeholder={platzhalter} autocomplete="off" spellcheck="false"
            aria-label="Suchen" oninput={eingabe} onkeydown={tasten} onfocus={() => (offen = true)} onblur={schliessen} />
     {#if kontext}
-      <button type="button" class="buchwahl mit-buch" title="Treffer aus dieser Quelle zuerst; antippen: alle Quellen gleich"
+      <button type="button" class="buchwahl mit-buch" title="{kontextName}: Treffer aus dieser Quelle zuerst; antippen: alle Quellen gleich"
               onmousedown={(e) => e.preventDefault()} onclick={() => (ohneKontext = true)}>
-        <Buchmarke kennung={kontext} symbol={false} /><span class="zuerst">zuerst</span><i class="fa-solid fa-xmark"></i></button>
+        <span class="lang"><Buchmarke kennung={kontext} symbol={false} /><span class="zuerst">zuerst</span></span><span class="kurz">{kontextKurz}</span><i
+          class="fa-solid fa-xmark"></i></button>
     {:else}
       <span class="buchwahl" title="Gesucht wird in allen Quellen"><i class="fa-solid fa-book"></i>Alle Quellen</span>
     {/if}

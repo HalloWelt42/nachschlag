@@ -512,6 +512,14 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .suchfeld button.buchwahl { border: 0; font: inherit; color: inherit; cursor: pointer; }
 .suchfeld .buchwahl.mit-buch .zuerst { color: var(--text-3); }
 .suchfeld .buchwahl.mit-buch .buchtitel { max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Buchangabe als kurzes Label, wenn das Feld schmal wird (HELF-537): die Eingabe behält Platz, alles Übrige im Hinweis */
+.suchanker { container: suchfeld / inline-size; }
+.suchfeld .buchwahl .lang { display: contents; }
+.suchfeld .buchwahl .kurz { display: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container suchfeld (max-width: 34rem) {
+  .suchfeld .buchwahl .lang { display: none; }
+  .suchfeld .buchwahl .kurz { display: inline; }
+}
 .treffer .treffer-abschnitt { font-size: var(--klein); color: var(--text-2); }
 .treffer .buchname { font-size: var(--marke); color: var(--text-3); }
 .treffer .marken { margin-left: auto; display: flex; gap: 4px; }
