@@ -1019,6 +1019,9 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .buch-blaettern { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--a4); align-items: start; }
 .buchseite { background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); padding: var(--a2) 0; min-width: 0; }
 .buchseite .lauf { display: flex; justify-content: space-between; gap: var(--a3); padding: var(--a2) var(--a4); font-size: var(--marke); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+/* Kolumnentitel wie im Wörterbuch: erster und letzter Eintrag der Seite, lange Titel gekürzt statt über den Rand */
+.buchseite .lauf > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buchseite .lauf > span + span { text-align: right; }
 .buchseite > button { display: flex; align-items: baseline; gap: var(--a3); width: 100%; padding: 6px var(--a4); border: 0; background: transparent; color: var(--text); font: inherit;
                       text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .buchseite > button:hover { background: var(--flaeche-2); }

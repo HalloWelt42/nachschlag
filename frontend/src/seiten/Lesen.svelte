@@ -970,6 +970,23 @@
     return "";
   });
   const indexAktiv = $derived(inhalt.findIndex((a) => a.anker === aktivImInhalt));
+
+  // Die Inhaltsleiste rollt für sich (HELF-543): beim Lesen hält sie den aktiven Eintrag im Blick. Erst wenn er aus dem
+  // ruhigen Band (oberes Sechstel bis untere drei Viertel) wandert, rollt sie sanft, bis er auf einem Drittel ihrer Höhe
+  // steht. Gerollt wird nur die Leiste selbst (scrollTo auf ihr, kein scrollIntoView, das auch die Seite bewegen könnte).
+  let inhaltLeiste = $state<HTMLElement | null>(null);
+  const BAND_OBEN = 1 / 6, BAND_UNTEN = 3 / 4, ZIEL = 1 / 3;
+  $effect(() => {
+    const leiste = inhaltLeiste, anker = aktivImInhalt;
+    if (!leiste || !anker) return;
+    const eintrag = leiste.querySelector<HTMLElement>("li.aktiv");
+    if (!eintrag || leiste.scrollHeight <= leiste.clientHeight) return;
+    const lage = eintrag.getBoundingClientRect().top - leiste.getBoundingClientRect().top;
+    const hoehe = leiste.clientHeight;
+    if (lage >= hoehe * BAND_OBEN && lage + eintrag.offsetHeight <= hoehe * BAND_UNTEN) return;
+    const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    leiste.scrollTo({ top: Math.max(0, leiste.scrollTop + lage - hoehe * ZIEL), behavior: ruhig ? "auto" : "smooth" });
+  });
   const nummern = $derived.by(() => {
     let n = 0;
     return inhalt.map((a) => (a.ebene === 2 ? String(++n) : ""));
@@ -1162,7 +1179,7 @@
     <div class="rollfeld" style="padding: 0">
       <div class="lesen" class:ohne-inhalt={!inhalt.length && !artikel.nachbarn.length} class:mit-rand={mitRand} data-art={buch?.art} style:zoom={zoom}>
         {#if !nurBlatt}
-          <nav class="inhalt" aria-label="Inhalt">
+          <nav class="inhalt" aria-label="Inhalt" bind:this={inhaltLeiste}>
             <Schnellsuche wurzel={text} abschnitt={aktivImInhalt} />
             {#if inhalt.length}
             <div class="inhalt-titel" role="presentation" oncontextmenu={(e) => inhaltMenue(e)}>Inhalt</div>
