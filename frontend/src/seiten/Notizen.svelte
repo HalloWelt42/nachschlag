@@ -128,7 +128,9 @@
                   <span class="zahl">{wann(n.angelegt)}</span>
                   {#if n.zitat}<span><i class="fa-solid fa-paragraph"></i>{n.abschnitt || "Einleitung"}</span>
                   {:else}<span><i class="fa-solid fa-file-lines"></i>am ganzen Artikel</span>{/if}
-                  {#each themenVon(n.buch_name, n.pfad) as z (z.thema)}<span class="etikettchen">{z.titel}</span>{/each}
+                  {#if themenVon(n.buch_name, n.pfad).length}
+                    <span class="themen">{#each themenVon(n.buch_name, n.pfad) as z (z.thema)}<span class="etikettchen">{z.titel}</span>{/each}</span>
+                  {/if}
                 </div>
                 <div class="notiz-aktionen">
                   <button class="rund" title={n.zitat ? "Zur Stelle" : "Zum Artikel"} disabled={!n.buch}

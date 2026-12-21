@@ -822,7 +822,8 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .notiz-eintrag .text.ohne-text { color: var(--text-3); font-style: italic; font-size: var(--klein); }
 .notiz-eintrag .wo { grid-column: 1; display: flex; flex-wrap: wrap; gap: var(--a1) var(--a3); font-size: var(--marke); color: var(--text-3); }
 .notiz-eintrag .wo span { display: inline-flex; gap: 5px; align-items: center; }
-.notiz-eintrag .wo .zahl { font-family: var(--schrift-zahl); min-width: 3.2em; }       /* Datum vorn, fest breit: der Ort beginnt in jeder Notiz gleich */
+.notiz-eintrag .wo .zahl { font-family: var(--schrift-zahl); min-width: 3.2em; }
+.notiz-eintrag .wo .themen { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; }       /* Sammlungen in eigener Zeile, in jeder Notiz am selben Ort */       /* Datum vorn, fest breit: der Ort beginnt in jeder Notiz gleich */
 .notiz-eintrag .notiz-aktionen { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 4px; align-self: start; }
 .notiz-eintrag .notiz-aktionen .rund { background: transparent; color: var(--text-3); }
 .notiz-eintrag .notiz-aktionen .rund:hover { color: var(--text); background: var(--flaeche-2); }
