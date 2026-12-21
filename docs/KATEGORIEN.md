@@ -66,6 +66,11 @@ Buch. Vorschläge tragen ein Zeichen und lassen sich bestätigen oder verwerfen.
 1. Grundgerüst je Art, Etiketten aus dem eigenen Index (Rubrik, Schlagwörter, Geräteast), Faltung, Zuordnung über Namen
    und Synonyme, Ablage, Job mit Fortsetzen, Seite. Fertig (21.12.2026). Ein neuer Index einer Fassung ordnet sie bis
    Stufe 4 von vorn ein (iFixit mit 103.681 Seiten in wenigen Sekunden).
-2. Wikipedia und Klexikon über den Kategorienbaum.
+2. Wikipedia und Klexikon über den Kategorienbaum. Sparsam (Nutzer: "ökonomisch den Speicher halten"): die Wikis bringen
+   ihre Kategorien schon in eigenen Dateien mit (englische Wikipedia 7,2 Millionen Seiten in 2,2 Millionen Kategorien,
+   1,9 GB). Der Katalog kopiert keine Seiten daraus, sondern hält nur die Zuordnung Wiki-Kategorie zu Katalog-Kategorie
+   (gefunden vom Grundgerüst abwärts über die Unterkategorien, mit begrenzter Tiefe; je Schritt weniger Sicherheit) und
+   die Zahl der Artikel je Katalog-Kategorie. Die Artikel einer Kategorie liest die Seite beim Anzeigen aus der
+   Kategoriedatei des Buchs.
 3. Lokale KI für offene Etiketten und Seiten ohne Etikett, Schwelle, Vorschläge bestätigen.
 4. Fassungswechsel: Übernahme nach Abdruck, Entscheidungen bleiben.
