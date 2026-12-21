@@ -45,21 +45,27 @@ Die Arbeit hängt an den Etiketten, nicht an den Artikeln: Millionen Seiten teil
 
 ## Job
 
-"Kategorien ordnen" (Jobliste, Art `kategorien`): läuft je Fassung in Stücken, merkt den Stand nach jedem Stück und setzt
-nach Abbruch oder Neustart dort fort. Startet von selbst, wenn eine Fassung fertig indiziert ist. Die KI-Stufen laufen
+"Kategorien ordnen" (Jobliste, Art `katalog`; `kategorien` baut die Kategoriendateien der Wikis): läuft je Fassung in
+Stücken zu 2.000 Seiten, schreibt den Stand nach jedem Stück in die Ablage und setzt nach Abbruch oder Neustart dort fort.
+Ein Begleiter sieht alle zehn Minuten nach und reiht ein, was fällig ist: eine Fassung mit eigenem Index, die noch nicht
+oder nicht mehr passend eingeordnet ist (neuer Index, geändertes Grundgerüst oder neue Fassung der Regeln, `REGELN` in
+`ordnen.py`). Fassungen, die nicht mehr gelten (gelöscht, ins Archiv ersetzt, Thema eines Bündels), nimmt er heraus;
+lässt sich eine Datei der Bibliothek nicht öffnen, bleibt alles, wie es ist. Einstellungen unter Kategorien: an oder aus,
+Schwelle (Vorgabe 0,7). Die KI-Stufen laufen
 über die Leitstelle mit eigener Vorgabe (Dienst `kategorien`), nachrangig, und lassen sich in den Einstellungen
 ausschalten.
 
 ## Seite
 
-`/kategorien/<art>/<kategorie>`: oben die Arten als Wahl, darunter die Oberkategorien als Karten mit ihren
-Unterkategorien und Zahlen; eine Kategorie zeigt ihre Unterkategorien und die Artikel aus allen Büchern, mit Filter je
+`/kategorien/<art>/<kategorie>` (Entwurf Lesesaal, Fassung 2, `js/seiten/kategorien.js`): oben die Arten als Wahl (am
+Telefon nur Symbole), darunter die Oberkategorien als Raster mit ihren fünf größten Unterkategorien und Zahlen; eine Kategorie zeigt ihre Unterkategorien und die Artikel aus allen Büchern, mit Filter je
 Buch. Vorschläge tragen ein Zeichen und lassen sich bestätigen oder verwerfen. "Ohne Einordnung" zeigt, was noch fehlt.
 
 ## Stufen
 
 1. Grundgerüst je Art, Etiketten aus dem eigenen Index (Rubrik, Schlagwörter, Geräteast), Faltung, Zuordnung über Namen
-   und Synonyme, Ablage, Job mit Fortsetzen, Seite.
+   und Synonyme, Ablage, Job mit Fortsetzen, Seite. Fertig (21.12.2026). Ein neuer Index einer Fassung ordnet sie bis
+   Stufe 4 von vorn ein (iFixit mit 103.681 Seiten in wenigen Sekunden).
 2. Wikipedia und Klexikon über den Kategorienbaum.
 3. Lokale KI für offene Etiketten und Seiten ohne Etikett, Schwelle, Vorschläge bestätigen.
 4. Fassungswechsel: Übernahme nach Abdruck, Entscheidungen bleiben.

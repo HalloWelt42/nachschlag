@@ -19,6 +19,7 @@ VORLESEN = {"gruppe": "Vorlesen"}
 UEBER_NACHT = {"gruppe": "Über Nacht"}
 BUECHERLADER = {"gruppe": "Bücherlader"}
 BILDER = {"gruppe": "Bilder"}
+KATEGORIEN = {"gruppe": "Kategorien"}
 MEINS = {"gruppe": "Meins"}
 ALS_BUCH = {"gruppe": "Als Buch"}
 
@@ -222,6 +223,16 @@ class AppEinstellungen(Grundeinstellungen):
     an_der_stelle: bool = Field(True, title="Treffer direkt an der Stelle öffnen", json_schema_extra=SUCHE,
                                 description="Ein Bedeutungstreffer springt in seinen Abschnitt und markiert die Fundstelle; aus: "
                                             "der Artikel öffnet oben.")
+
+    # --- Kategorien (HELF-541): je Art ein Katalog der Artikel aller Bücher, von selbst eingeordnet ---
+    katalog_an: bool = Field(True, title="Kategorien von selbst ordnen", json_schema_extra=KATEGORIEN,
+                             description="Neue Bücher und Fassungen mit eigenem Index kommen von selbst in den Katalog ihrer "
+                                         "Art (Job Kategorien ordnen), aus dem, was sie mitbringen: Rubriken, Schlagwörter, "
+                                         "Geräteäste. Aus: der Katalog bleibt, wie er ist.")
+    katalog_schwelle: float = Field(0.7, ge=0, le=1, title="Sicher ab", json_schema_extra={**KATEGORIEN, "schritt": 0.05},
+                                    description="Zuordnungen mit geringerer Sicherheit stehen als Vorschlag in der Kategorie; "
+                                                "du bestätigst oder verwirfst sie dort. 0,9 heißt: nur ein allgemeinerer Teil "
+                                                "des Etiketts passte, 0,6: ein Wort im Etikett.")
 
     # --- Bilder (WIKI-80): der Bildholer lädt große Bilder zu den Vorschaubildern (eigenes Programm, eigener Container) ---
     bilder_an: bool = Field(True, title="Große Bilder nachladen", json_schema_extra=BILDER,

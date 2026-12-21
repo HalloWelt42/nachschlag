@@ -42,7 +42,7 @@
     { gruppe: "Lesen", schluessel: "stoebern", titel: "Stöbern", symbol: "fa-shuffle", seite: Stoebern, reiter: false,
       hinweis: "Zufallsfunde, Entdeckungspfad und Blättern wie im Buch" },
     { gruppe: "Lesen", schluessel: "kategorien", titel: "Kategorien", kurz: "Kategorie", symbol: "fa-shapes", seite: Kategorien, reiter: false,
-      hinweis: "Die Bücher nach Art: Nachschlagewerke, Dokumentation, Frage und Antwort, Anleitungen" },
+      hinweis: "Die Artikel aller Bücher in Kategorien, je Art ein Katalog" },
     { gruppe: "Lesen", schluessel: "register", titel: "Tags", symbol: "fa-tags", seite: Register, reiter: false,
       hinweis: "Schlagwörter und Autoren der Frage-Antwort-Quellen" },
     { gruppe: "Lesen", schluessel: "medien", titel: "Medien", symbol: "fa-images", seite: Medien, reiter: false,

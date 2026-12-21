@@ -34,6 +34,9 @@ from .eigenindex.ablage import Eigenindizes
 from .eigenindex.api import router as indexdienst_router
 from .eigenindex.auftrag import Indexauftraege
 from .einstellungen import ARTEN_JE_STUFE, AppEinstellungen
+from .katalog.ablage import Katalogablage
+from .katalog.api import router as katalog_router
+from .katalog.job import Katalogjob
 from .kategorien import schema as kategorienschema
 from .kategorien.abfrage import Kategorienindex
 from .kategorien.api import router as kategorien_router
@@ -164,6 +167,9 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     geruest.begleiter_anmelden(themen)                   # nach Meins: Einträge lesen Lesestand und Notizen von dort
     geruest.begleiter_anmelden(grossbilder)              # nach Meins und Themen: liest deren Artikel
     geruest.begleiter_anmelden(Bilderjob(geruest.auftraege, grossbilder))   # der Bildholer als Job (HELF-537)
+    # Katalog je Art (HELF-541): ordnet die Seiten der Bücher mit eigenem Index von selbst in Kategorien
+    katalog = Katalogablage(lambda: e().eigenindex_ordner)
+    geruest.begleiter_anmelden(Katalogjob(geruest.auftraege, katalog, eigen, bibliothek, lambda: e().katalog_an))
     geruest.begleiter_anmelden(indexauftraege)
     kategorienauftraege = Indexauftraege(kategorienablage, bibliothek, geruest.auftraege,
                                          lambda: e().indexdienst_schluessel.get_secret_value(),
@@ -284,6 +290,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
         letzten Fassung (sonst bleibt er Vorlage für den Index einer anderen Fassung, WIKI-58)."""
         await quellen.vergessen(kennung)
         kategorienablage.entfernen(kennung)
+        katalog.ueberall_entfernen(kennung)
         if letzte:
             eigen.entfernen(kennung)
 
@@ -333,6 +340,8 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     app.include_router(korrektur_router(geruest, Korrektor(eigen.alle, vorgaben.leitstelle("uebersetzung"), lambda: e().suchmodell),
                                          an=lambda: e().tippfehler))
     app.include_router(kategorien_router(geruest, kategorien))
+    app.include_router(katalog_router(geruest, katalog, bibliothek, geruest.auftraege, lambda: e().katalog_an,
+                                      lambda: e().katalog_schwelle))
     app.include_router(bilder_router(geruest, grossbilder))
     app.include_router(indexdienst_router([indexauftraege, kategorienauftraege]))   # nur mit dem Schlüssel des Index-Dienstes
     # unter /lesen trägt der Weg Pfade aus Büchern, oft mit Punkt (function.array-map.php): immer eine Seite

@@ -375,3 +375,14 @@ export interface Kategorieangaben { ober: Kategorieverweis[]; unter: Kategorieve
 /** Eine Kategorie im Kategorienbaum des Lesers (WIKI-95/96): Oberkategorien und andere Seiten darin; 0 Seiten gesamt: unbekannt */
 export interface Kategoriezweig { kategorie: Kategorieverweis; ober: Kategorieverweis[]; unter: Kategorieverweis[]; unter_gesamt: number;
                                   seiten: Kategorieverweis[]; seiten_gesamt: number }
+
+// --- Katalog je Art (HELF-541): die Seite Kategorien ---
+export interface Katalogart { art: Art; artikel: number; ohne: number; vorschlaege: number; zuletzt: string }
+export interface Katalogstand { arten: Katalogart[]; laeuft: boolean; an: boolean; schwelle: number }
+export interface Katalogunter { kennung: string; name: string; artikel: number }
+export interface Katalogober extends Katalogunter { symbol: string; unter: Katalogunter[]; weitere: number }
+export interface Katalogbaum { art: Art; ober: Katalogober[] }
+export interface Katalogartikel { buch: string; pfad: string; titel: string; etikett: string; kategorie: string; sicherheit: number;
+  herkunft: string; vorschlag: boolean }
+export interface Kategorieansicht { art: Art; kennung: string; name: string; pfad: { kennung: string; name: string }[];
+  unter: Katalogunter[]; buecher: { buch: string; artikel: number }[]; gesamt: number; artikel: Katalogartikel[] }

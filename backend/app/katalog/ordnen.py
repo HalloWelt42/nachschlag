@@ -12,6 +12,7 @@ Entscheidungen des Nutzers gelten für das Buch über alle Fassungen: verworfen 
 
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -29,6 +30,13 @@ ENTHALTEN = 0.6
 #: so viele Wörter hat ein Synonym höchstens, das als Wortfolge gesucht wird
 WORTFOLGE = 4
 OHNE = "ohne"
+#: Fassung der Regeln dieser Datei: höher zählen, wenn sich die Einordnung ändert; alle Fassungen ordnen sich dann neu
+REGELN = 1
+
+
+def fingerabdruck(art: Art) -> str:
+    """Grundgerüst der Art und Fassung der Regeln in einem Wert: ändert sich einer, ist eine Fassung neu einzuordnen."""
+    return hashlib.sha256(f"{REGELN}:{grundgeruest(art).model_dump_json()}".encode()).hexdigest()[:16]
 
 
 @dataclass(frozen=True)
@@ -139,7 +147,12 @@ def entscheiden(v: sqlite3.Connection, buchname: str, fassungen: list[str], pfad
               (buchname, pfad, kategorie, urteil, datetime.now(UTC).isoformat(timespec="seconds")))
     for buch in fassungen:
         if urteil == "nein":
+            alt = v.execute("SELECT etikett FROM zuordnung WHERE kategorie=? AND buch=? AND pfad=?", (kategorie, buch, pfad)).fetchone()
             v.execute("DELETE FROM zuordnung WHERE kategorie=? AND buch=? AND pfad=?", (kategorie, buch, pfad))
+            if alt and not v.execute("SELECT 1 FROM zuordnung WHERE buch=? AND pfad=?", (buch, pfad)).fetchone():
+                # war es die einzige Kategorie, steht die Seite nun ohne Einordnung (die KI-Stufe nimmt sie dort auf)
+                v.execute("INSERT INTO zuordnung (kategorie, buch, pfad, sicherheit, herkunft, etikett) VALUES (?,?,?,0.0,'offen',?)",
+                          (OHNE, buch, pfad, alt[0]))
         else:
             v.execute("UPDATE zuordnung SET sicherheit=?, herkunft='nutzer' WHERE kategorie=? AND buch=? AND pfad=?",
                       (SICHER, kategorie, buch, pfad))

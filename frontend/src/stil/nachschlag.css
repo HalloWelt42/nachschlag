@@ -405,9 +405,8 @@ button.kachel:disabled { opacity: .6; cursor: default; }
 .fundkarte .auszug { -webkit-line-clamp: 3; }
 .fund-fuss { display: flex; align-items: center; gap: 6px; }
 .fund-buch { flex: 1; min-width: 0; font-size: var(--klein); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* ----- Kategorien (seiten/Kategorien.svelte, WIKI-74): Bücher nach Art ----- */
+/* ----- Seite einer Kategorie im Buch (teile/Kategorieseite.svelte, WIKI-75) ----- */
 .kat-seite { display: flex; flex-direction: column; gap: var(--a5); max-width: 1320px; }
-.kat-wahl { display: flex; flex-wrap: wrap; gap: var(--a2); }
 .kat-zahl { font-family: var(--schrift-zahl); opacity: .7; }
 .kat-gruppe h2 { margin: 0 0 var(--a3); font-size: var(--titel); display: flex; gap: var(--a2); align-items: center; }
 .buecher { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--a4); }
@@ -2166,4 +2165,64 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
   .exp-regal { grid-template-columns: minmax(0, 1fr); }
   .exp-lage { grid-template-columns: minmax(0, 1fr); }
   .exp-lage .aktionen { justify-content: flex-start; }
+}
+
+/* ----- Kategorien (seiten/Kategorien.svelte, HELF-541, Entwurf Lesesaal Fassung 2): Katalog je Art ----- */
+.katalog { display: flex; flex-direction: column; max-width: 1320px; padding-bottom: var(--a6); }
+.katalog .zahl { font-family: var(--schrift-zahl); font-size: var(--klein); color: var(--text-3); font-weight: 500; }
+.katalog-arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--a1); margin-bottom: var(--a2); }
+.katalog-arten a { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: var(--a2); align-items: center; min-height: var(--knopf-hoehe);
+                   padding: 0 var(--a3); border-radius: var(--r2); color: var(--text-2); text-decoration: none; }
+.katalog-arten a:hover { background: var(--flaeche-2); color: var(--text); }
+.katalog-arten a[aria-current] { background: var(--flaeche-2); color: var(--text); font-weight: 600; }
+.katalog-arten i { color: var(--text-3); text-align: center; }
+.katalog-arten span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.katalog-stand { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2) var(--a5); margin: var(--a2) 0 var(--a5); font-size: var(--klein); color: var(--text-3); }
+.katalog-stand > span { display: inline-flex; align-items: center; gap: var(--a2); margin-right: auto; }
+.katalog-stand > span i { color: var(--gut); }
+.katalog-stand a { color: var(--akzent); font-weight: 600; text-decoration: none; }
+.katalog-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--a6); }
+.katalog-ober { display: grid; grid-template-rows: auto 1fr auto; align-content: start; min-width: 0; }
+.katalog-ober h2 { display: flex; align-items: baseline; gap: var(--a2); margin: 0 0 var(--a2); font-size: var(--titel); font-weight: 600; }
+.katalog-ober h2 a { display: inline-flex; align-items: baseline; flex: 1; gap: var(--a2); min-width: 0; margin-right: auto; color: var(--text); text-decoration: none; }
+.katalog-ober h2 a:hover { color: var(--akzent); }
+.katalog-ober h2 i { width: 1.25rem; font-size: .8em; color: var(--text-3); text-align: center; }
+.katalog-ober h2 a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.katalog-ober ul, .katalog-unter { list-style: none; margin: 0; padding: 0; }
+.katalog-ober ul { padding-left: calc(1.25rem + var(--a2)); }
+.katalog-ober ul a, .katalog-unter a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--a3); align-items: baseline; padding: 3px 0;
+                                       color: var(--text-2); text-decoration: none; }
+.katalog-ober ul a span:first-child, .katalog-unter a span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.katalog-ober ul a:hover, .katalog-unter a:hover { color: var(--akzent); }
+.katalog-weitere { margin-top: var(--a1); padding-left: calc(1.25rem + var(--a2)); font-size: var(--klein); color: var(--akzent); text-decoration: none; }
+.katalog-unter .katalog-weitere { margin: 0; padding: 3px 0; border: 0; background: none; font: inherit; font-size: var(--klein); cursor: pointer; }
+.katalog-pfad { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a2); list-style: none; margin: var(--a2) 0 var(--a4); padding: 0;
+                font-size: var(--titel); font-weight: 600; }
+.katalog-pfad li { display: inline-flex; align-items: center; gap: var(--a2); }
+.katalog-pfad li + li::before { content: "\f061"; font: var(--fa-font-solid); font-size: .6em; color: var(--text-3); }
+.katalog-pfad a { color: var(--text); text-decoration: none; }
+.katalog-pfad a:hover, .katalog-pfad li[aria-current] a { color: var(--akzent); }
+.katalog-unter { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); column-gap: var(--a6); margin-bottom: var(--a6); }
+.katalog-listenkopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--a2) var(--a4); margin-bottom: var(--a2); }
+.katalog-listenkopf h2 { margin: 0; font-size: var(--titel); font-weight: 600; }
+.katalog-listenkopf .segment { flex-wrap: wrap; }
+.katalog-artikel { list-style: none; margin: 0; padding: 0; }
+.katalog-artikel > li:not(.leer-hinweis) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titel wahl" "meta wahl";
+                                           column-gap: var(--a4); align-items: center; padding: var(--a2); margin: 0 calc(-1 * var(--a2)); border-radius: var(--r2); }
+.katalog-artikel > li:not(.leer-hinweis):hover { background: var(--flaeche-2); }
+.katalog-titel { grid-area: titel; font-weight: 600; color: var(--akzent); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.katalog-meta { grid-area: meta; font-size: var(--klein); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.katalog-vorschlag { grid-area: wahl; display: inline-flex; align-items: center; gap: var(--a1); }
+.katalog-marke { margin-right: var(--a2); padding: 1px var(--a2); border-radius: var(--r1); background: var(--akzent-weich); color: var(--akzent);
+                 font-size: var(--marke); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.katalog-vorschlag .rund { background: transparent; color: var(--text-2); }
+.katalog-vorschlag .rund:hover { background: var(--flaeche-2); color: var(--text); }
+.katalog-mehr { display: flex; justify-content: flex-end; margin-top: var(--a4); }
+/* Telefon: die Arten als Symbolreihe, Name und Zahl im Hinweis */
+@media (max-width: 700px) {
+  .katalog-arten { grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); }
+  .katalog-arten a { grid-template-columns: 1fr; justify-items: center; padding: 0; }
+  .katalog-arten a span { display: none; }
+  .katalog-arten i { font-size: 1.15em; }
+  .katalog-arten a[aria-current] i { color: var(--text); }
 }

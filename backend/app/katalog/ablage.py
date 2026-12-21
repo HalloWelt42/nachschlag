@@ -7,7 +7,10 @@ Indizes.
 - `seite`: jede eingeordnete Seite einer Fassung mit Titel und Abdruck (aus dem eigenen Index).
 - `zuordnung`: Seite in Kategorie, mit Sicherheit (0 bis 1), Herkunft und dem Etikett, das sie trägt.
 - `entscheidung`: Bestätigt oder verworfen vom Nutzer, je Buch (Name ohne Datum) und Pfad: gilt über alle Fassungen.
-- `stand`: je Fassung, wie weit die Einordnung ist (Nummer der letzten Seite, fertig), damit ein Abbruch dort fortsetzt.
+- `stand`: je Fassung, wie weit die Einordnung ist (Nummer der letzten Seite, fertig), damit ein Abbruch dort fortsetzt;
+  mit dem Zeitstempel des eigenen Index und dem Fingerabdruck von Grundgerüst und Einordnung (ändert sich einer, beginnt
+  die Fassung von vorn).
+- `zahl`: Artikel je Kategorie im ganzen Ast, jede Seite einmal; neu gezählt, wenn eine Fassung fertig ist.
 
 Alle Schreibzugriffe laufen über eine Verbindung je Datei (`Katalogablage.datei`); Lesen öffnet eigene."""
 
@@ -17,8 +20,10 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
+from typing import get_args
 
 from ..modell.buch import Art
+from .zaehlen import zaehlen
 
 FASSUNG = 1
 
@@ -36,8 +41,10 @@ CREATE TABLE IF NOT EXISTS zuordnung (kategorie TEXT NOT NULL, buch TEXT NOT NUL
 CREATE INDEX IF NOT EXISTS zuordnung_seite ON zuordnung (buch, pfad);
 CREATE TABLE IF NOT EXISTS entscheidung (buchname TEXT NOT NULL, pfad TEXT NOT NULL, kategorie TEXT NOT NULL, urteil TEXT NOT NULL,
                                          zeit TEXT NOT NULL, PRIMARY KEY (buchname, pfad, kategorie)) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS stand (buch TEXT PRIMARY KEY, buchname TEXT NOT NULL, index_stand TEXT NOT NULL, ab INTEGER NOT NULL,
-                                  fertig INTEGER NOT NULL, seiten INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS stand (buch TEXT PRIMARY KEY, buchname TEXT NOT NULL, index_stand TEXT NOT NULL, geruest TEXT NOT NULL,
+                                  ab INTEGER NOT NULL, fertig INTEGER NOT NULL, seiten INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS stand_buchname ON stand (buchname);
+CREATE TABLE IF NOT EXISTS zahl (kennung TEXT PRIMARY KEY, artikel INTEGER NOT NULL) WITHOUT ROWID;
 """
 
 
@@ -74,6 +81,11 @@ class Katalogablage:
             v.row_factory = sqlite3.Row
             yield v
 
+    def ueberall_entfernen(self, buch: str) -> None:
+        """Eine Fassung aus den Katalogen aller Arten nehmen (die Art eines gelöschten Buchs ist nicht mehr zu lesen)."""
+        for art in get_args(Art):
+            self.fassung_entfernen(art, buch)
+
     def fassung_entfernen(self, art: Art, buch: str) -> None:
         """Eine Fassung geht (gelöscht oder ersetzt): ihre Seiten, Zuordnungen und ihr Stand gehen mit. Entscheidungen
         des Nutzers bleiben, sie gelten für das Buch."""
@@ -83,4 +95,5 @@ class Katalogablage:
         with self.datei(art) as v:
             for tabelle in ("seite", "zuordnung", "stand"):
                 v.execute(f"DELETE FROM {tabelle} WHERE buch=?", (buch,))  # noqa: S608 - feste Namen
+            zaehlen(v)
             v.commit()

@@ -1,6 +1,6 @@
 // Alle Abrufe der Oberfläche an einer Stelle (über `hole` der Schale: Anmeldung, Fehler, gemeinsame Abrufe).
 import { hole } from "appkern-oberflaeche";
-import type { Abschnitt, Anleitungsfrage, Kategorieverweis, Kategoriezweig, Anleitungsfunde, Artikel, Einordnung, Werkzeugeintrag, AutorenSeite, AutorSeite, Bibliotheksstand, FragenSeite, Katalogfilter, Laderstand, Quellstand,
+import type { Abschnitt, Anleitungsfrage, Art, Katalogbaum, Katalogstand, Kategorieansicht, Kategorieverweis, Kategoriezweig, Anleitungsfunde, Artikel, Einordnung, Werkzeugeintrag, AutorenSeite, AutorSeite, Bibliotheksstand, FragenSeite, Katalogfilter, Laderstand, Quellstand,
               Quellvorschlag, SchlagwortSeite, Sortierung,
               Suchergebnis, Steckbrief, Verzeichnisseite, Vorschlag } from "./typen";
 
@@ -166,6 +166,14 @@ export const kategorieSeitenHolen = (buch: string, kategorie: string, ab: number
 /** Kategorienbaum einer Seite (WIKI-95/96): je Kategorie Oberkategorien und andere Seiten darin */
 export const kategorienbaumHolen = (buch: string, pfad: string, signal?: AbortSignal) =>
   hole<Kategoriezweig[]>(`/kategorienbaum/${encodeURIComponent(buch)}/${pfadTeil(pfad)}`, { signal });
+
+// --- Katalog je Art (HELF-541): Stand, Oberkategorien, eine Kategorie mit Artikeln, Passt oder Passt nicht ---
+export const katalogStandHolen = () => hole<Katalogstand>("/katalog");
+export const katalogBaumHolen = (art: Art) => hole<Katalogbaum>(`/katalog/${art}`);
+export const katalogKategorieHolen = (art: Art, kennung: string, o: { buch?: string; ab?: number; anzahl?: number } = {}) =>
+  hole<Kategorieansicht>(`/katalog/${art}/kategorie?${abfrage({ kennung, buch: o.buch ?? "", ab: o.ab ?? 0, anzahl: o.anzahl ?? 50 })}`);
+export const katalogEntscheiden = (art: Art, e: { buch: string; pfad: string; kategorie: string; urteil: "ja" | "nein" }) =>
+  hole<void>(`/katalog/${art}/entscheidung`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(e) });
 
 // --- Verweist hierher (WIKI-20): Rückverweise aus dem eigenen Index des Buchs ---
 export interface Rueckverweise { bekannt: boolean; gesamt: number; seiten: { pfad: string; titel: string }[] }
