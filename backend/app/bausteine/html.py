@@ -32,7 +32,11 @@ EIGENE_KLASSEN = {"wl", "ort", "hinweis", "steckbrief", "steckbrief-kopf", "stec
                   "qa-beitrag", "qa-stimmen", "zahl", "was", "akz-marke", "antwort", "akzeptiert", "antworten-kopf",
                   "beitrag-fuss", "schlagwoerter", "register", "beleg", "kommentare", "kommentar-liste", "codeblock", "verwandt",
                   # Formeln: abgesetzte Formel mit eigenem Rollfeld
-                  "formel"}
+                  "formel",
+                  # Bildergalerie (HELF-537): Vorschaubilder mit Unterschrift als Raster statt als Aufzählung
+                  "galerie", "galerie-text"}
+#: Klassen der Quelle, die als eigene weiterleben (MediaWiki-Galerie: ul.gallery, darin je Bild div.gallerytext)
+UEBERNOMMENE_KLASSEN = {"gallery": "galerie", "gallerytext": "galerie-text"}
 #: MathML: die Elemente und Angaben, die eine Formel zum Setzen braucht (der Browser setzt sie in der Textfarbe)
 MATHML = {"math", "semantics", "mrow", "mi", "mn", "mo", "ms", "mtext", "mspace", "mfrac", "msqrt", "mroot", "msub", "msup",
           "msubsup", "munder", "mover", "munderover", "mmultiscripts", "mprescripts", "none", "mtable", "mtr", "mtd", "mstyle",
@@ -276,7 +280,7 @@ def saeubern(wurzel) -> None:
             if name not in erlaubt:
                 del el.attrib[name]
         if "class" in el.attrib:
-            eigene = [k for k in el.get("class", "").split() if k in EIGENE_KLASSEN]
+            eigene = [k for k in (UEBERNOMMENE_KLASSEN.get(k, k) for k in el.get("class", "").split()) if k in EIGENE_KLASSEN]
             if eigene:
                 el.set("class", " ".join(eigene))
             else:

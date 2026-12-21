@@ -183,6 +183,17 @@
 .artikel-text figure { width: max-content; max-width: 100%; margin: 1.2em 0 1.4em; font-family: var(--schrift); }
 .artikel-text figure img { display: block; max-width: 100%; height: auto; border-radius: var(--r2); }
 .artikel-text figcaption { font-size: var(--klein); line-height: 1.4; color: var(--nebentext); padding: 6px 4px 2px; }
+/* Bildergalerie der Quelle (HELF-537): Vorschaubilder nebeneinander, Unterschrift darunter, ohne Aufzählungszeichen */
+.artikel-text ul.galerie { list-style: none; padding: 0; margin: 1.2em 0 1.4em; display: grid; gap: var(--a3);
+                           grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); align-items: start; }
+.artikel-text ul.galerie > li { margin: 0; display: flex; flex-direction: column; gap: var(--a2); min-width: 0; }
+/* gleich hohe Bildfläche je Kachel: die Reihe fluchtet, das Bild steht unverzerrt in der Mitte */
+.artikel-text ul.galerie > li > :first-child { height: 8rem; display: flex; align-items: center; justify-content: center;
+                                               background: var(--flaeche-2); border-radius: var(--r2); overflow: hidden; }
+.artikel-text ul.galerie > li > :first-child span { display: contents; }
+.artikel-text ul.galerie img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.artikel-text .galerie-text { font-family: var(--schrift); font-size: var(--klein); line-height: 1.4; color: var(--nebentext); overflow-wrap: anywhere; }
+.artikel-text .galerie-text p { margin: 0; }
 
 /* Tabellen der Quelle: ruhig, rollen in sich statt die Seite zu verbreitern */
 .artikel-text table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1em; font-size: var(--klein); line-height: 1.45; }
