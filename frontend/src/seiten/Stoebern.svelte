@@ -10,6 +10,7 @@
   import { EBEN_HOECHSTENS, fundHolen, schrittHolen, seiteHolen, stoebern, zufallHolen, type Fund, type Nachbar } from "../lib/stoebern.svelte";
   import { eintragen, themaAnlegen, themenVon } from "../lib/themen.svelte";
   import { lesen } from "../lib/ziele";
+  import Titelfolge from "../teile/Titelfolge.svelte";
 
   const BUCHSTABEN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
@@ -260,19 +261,7 @@
         {#if stoebern.seite}
           {@const seite = stoebern.seite}
           <div class="buch-blaettern">
-            <div class="buchseite">
-              {#if seite.eintraege.length}
-                <div class="lauf"><span>{seite.eintraege[0].titel}</span><span>{seite.eintraege.at(-1)?.titel}</span></div>
-              {/if}
-              {#each seite.eintraege as e (e.pfad)}
-                <button class:hier={e.pfad === (stoebern.vorschau?.pfad ?? seite.hier)} onclick={() => vorschauZu(e.pfad)}
-                        ondblclick={() => lesen(stoebern.buch, e.pfad)}>{e.titel}{#if e.pfad === seite.hier}<span class="art">Zufallsfund</span>{/if}</button>
-              {/each}
-              <div class="blaetter">
-                <button class="knopf" disabled={seite.erste <= 0} onclick={() => blaettern({ bis: seite.erste })}><i class="fa-solid fa-chevron-left"></i>Seite zurück</button>
-                <button class="knopf" disabled={seite.naechste < 0} onclick={() => blaettern({ ab: seite.naechste })}>Seite vor<i class="fa-solid fa-chevron-right"></i></button>
-              </div>
-            </div>
+            <Titelfolge gewaehlt={stoebern.vorschau?.pfad ?? seite.hier} onwahl={vorschauZu} onlesen={(p) => lesen(stoebern.buch, p)} />
             {#if stoebern.vorschau}
               {@const v = stoebern.vorschau}
               <div class="vorschau-spalte">

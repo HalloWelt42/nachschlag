@@ -1017,8 +1017,16 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
                    font-size: var(--klein); color: var(--text-2); cursor: pointer; }
 .alphabet button.an { background: var(--akzent-flaeche); color: var(--auf-akzent); }
 .buch-blaettern { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--a4); align-items: start; }
-.buchseite { background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); padding: var(--a2) 0; min-width: 0; }
-.buchseite .lauf { display: flex; justify-content: space-between; gap: var(--a3); padding: var(--a2) var(--a4); font-size: var(--marke); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+/* ein eigenes Rollfeld, das beim Rollen in beide Richtungen nachlädt (teile/Titelfolge.svelte); der Kolumnentitel haftet
+   oben, deckend und ohne Spalt (das Feld hat oben keinen Innenabstand) */
+.buchseite { position: relative; background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); padding: 0 0 var(--a2);
+             min-width: 0; max-height: min(70vh, 720px); overflow-y: auto; overscroll-behavior: contain; }
+.buchseite .lauf { position: sticky; top: 0; z-index: 1; background: var(--flaeche); display: flex; justify-content: space-between; gap: var(--a3);
+                   padding: var(--a3) var(--a4) var(--a2); font-size: var(--marke); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.buchseite .rand { height: 1px; }
+.buchseite-laedt, .buchseite-fehler { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--a2); padding: var(--a2) var(--a4);
+                                      font-size: var(--klein); color: var(--text-3); }
+.buchseite-fehler { color: var(--gefahr); }
 /* Kolumnentitel wie im Wörterbuch: erster und letzter Eintrag der Seite, lange Titel gekürzt statt über den Rand */
 .buchseite .lauf > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buchseite .lauf > span + span { text-align: right; }
@@ -1027,7 +1035,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .buchseite > button:hover { background: var(--flaeche-2); }
 .buchseite > button .art { font-size: var(--marke); color: var(--text-3); margin-left: auto; white-space: nowrap; font-weight: 400; }
 .buchseite > button.hier { background: var(--akzent-weich); box-shadow: inset 3px 0 0 var(--akzent-flaeche); font-weight: 600; border-radius: 0; }
-.buchseite .blaetter { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--a2); padding: var(--a2) var(--a4) var(--a1); }
 .vorschau-spalte { background: var(--flaeche); border-radius: var(--r3); box-shadow: var(--schatten); overflow: hidden; }
 .vorschau-spalte img { width: 100%; height: 180px; object-fit: cover; display: block; }
 .vorschau-spalte .koerper { padding: var(--a3) var(--a4) var(--a4); display: flex; flex-direction: column; gap: var(--a2); }
@@ -1798,7 +1805,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .kat-ober { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--a3); font-size: var(--klein); color: var(--text-3); }
 .kat-ober a { color: var(--akzent); text-decoration: none; }
 .kat-filter { flex: 1; min-width: min(100%, 220px); max-width: 420px; }
-.kat-weitere { margin-top: var(--a4); }
 .kat-beschreibung { max-width: 820px; }
 .kat-buchstaben { columns: 3 220px; column-gap: var(--a5); }
 .kat-buchstabe { break-inside: avoid; margin-bottom: var(--a4); }
@@ -2220,7 +2226,6 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
                  font-size: var(--marke); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .katalog-vorschlag .rund { background: transparent; color: var(--text-2); }
 .katalog-vorschlag .rund:hover { background: var(--flaeche-2); color: var(--text); }
-.katalog-mehr { display: flex; justify-content: flex-end; margin-top: var(--a4); }
 /* Telefon: die Arten als Symbolreihe, Name und Zahl im Hinweis */
 @media (max-width: 700px) {
   .katalog-arten { grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr)); }

@@ -38,7 +38,8 @@ export interface Buchseite {
 
 /** Wie viele Funde "Eben gesehen" zeigt */
 export const EBEN_HOECHSTENS = 4;
-export const SEITE_EINTRAEGE = 13;
+/** so viele Titel holt Blättern wie im Buch je Abschnitt (die Liste lädt beim Rollen nach) */
+export const SEITE_EINTRAEGE = 40;
 
 const pfadWeg = (buch: string, pfad: string) => `${encodeURIComponent(buch)}/${pfad.split("/").map(encodeURIComponent).join("/")}`;
 

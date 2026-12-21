@@ -170,8 +170,8 @@ export const kategorienbaumHolen = (buch: string, pfad: string, signal?: AbortSi
 // --- Katalog je Art (HELF-541): Stand, Oberkategorien, eine Kategorie mit Artikeln, Passt oder Passt nicht ---
 export const katalogStandHolen = () => hole<Katalogstand>("/katalog");
 export const katalogBaumHolen = (art: Art) => hole<Katalogbaum>(`/katalog/${art}`);
-export const katalogKategorieHolen = (art: Art, kennung: string, o: { buch?: string; ab?: number; anzahl?: number } = {}) =>
-  hole<Kategorieansicht>(`/katalog/${art}/kategorie?${abfrage({ kennung, buch: o.buch ?? "", ab: o.ab ?? 0, anzahl: o.anzahl ?? 50 })}`);
+export const katalogKategorieHolen = (art: Art, kennung: string, o: { buch?: string; nach?: string; anzahl?: number } = {}) =>
+  hole<Kategorieansicht>(`/katalog/${art}/kategorie?${abfrage({ kennung, buch: o.buch ?? "", nach: o.nach ?? "", anzahl: o.anzahl ?? 50 })}`);
 export const katalogEntscheiden = (art: Art, e: { buch: string; pfad: string; kategorie: string; urteil: "ja" | "nein" }) =>
   hole<void>(`/katalog/${art}/entscheidung`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(e) });
 

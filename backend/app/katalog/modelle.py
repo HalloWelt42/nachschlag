@@ -74,7 +74,15 @@ class Kategorieansicht(BaseModel):
     unter: list[Unterkategorie] = Field(description="alle Unterkategorien mit Artikeln, die größten zuerst")
     buecher: list[Buchzahl] = Field(description="Artikel je Buch im ganzen Ast")
     gesamt: int = Field(description="Artikel im ganzen Ast (mit Filter je Buch: in diesem Buch)")
-    artikel: list[Katalogartikel] = Field(description="eine Seite davon, nach Titel")
+    artikel: list[Katalogartikel] = Field(description="ein Abschnitt davon, nach Titel")
+    weiter: str = Field("", description="Marke für den nächsten Abschnitt (als `nach`); leer: das waren alle")
+
+
+class Fortsetzung(BaseModel):
+    """Wo jede Quelle beim letzten Abschnitt stand: so kostet jeder Abschnitt gleich viel, wie weit auch gescrollt ist."""
+    eigen: tuple[str, str, str] | None = Field(None, description="zuletzt gezeigt aus Büchern mit eigenem Index: "
+                                                                    "Ordnung des Titels, Buch, Pfad")
+    wikis: dict[str, int] = Field(default_factory=dict, description="je Fassung eines Wikis die zuletzt gezeigte Seite")
 
 
 class Entscheidung(BaseModel):

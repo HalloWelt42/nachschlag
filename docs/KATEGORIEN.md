@@ -61,6 +61,13 @@ ausschalten.
 Telefon nur Symbole), darunter die Oberkategorien als Raster mit ihren fünf größten Unterkategorien und Zahlen; eine Kategorie zeigt ihre Unterkategorien und die Artikel aus allen Büchern, mit Filter je
 Buch. Vorschläge tragen ein Zeichen und lassen sich bestätigen oder verwerfen. "Ohne Einordnung" zeigt, was noch fehlt.
 
+Die Artikel kommen in Abschnitten zu 50 und laden beim Rollen von selbst nach, ohne Seiten und ohne Knopf. Jeder
+Abschnitt bringt die Marke `weiter` mit: je Wiki die zuletzt gezeigte Seite, für die Bücher mit eigenem Index Titel,
+Buch und Pfad. So kostet jeder Abschnitt gleich viel, wie weit auch gerollt ist. Den Ast einer Kategorie löst jeder
+Abruf einmal in temporäre Tabellen auf (Kennungen und Nummern) statt je Buch neu. Gemessen am 22.12.2026 auf dem Pi
+mit zehn Wikis (10,5 Mio. Artikel): Geographie (1,85 Mio. Artikel, 190.682 Kategorien im Ast) von 11,7 s auf rund
+1 s je Abschnitt, Tiere 0,2 s. Bestätigen und Verwerfen ändern die Liste an Ort und Stelle, die gerollte Stelle bleibt.
+
 ## Stufen
 
 1. Grundgerüst je Art, Etiketten aus dem eigenen Index (Rubrik, Schlagwörter, Geräteast), Faltung, Zuordnung über Namen

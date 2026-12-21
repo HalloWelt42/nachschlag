@@ -113,3 +113,28 @@ def test_aeltere_datei_bekommt_beim_lesen_ihre_tabellen(tmp_path: Path):
     assert abfrage.art_stand(ablage, "anleitung", 0.7) is None
     with ablage.lesen("anleitung") as v:
         assert v.execute("SELECT count(*) FROM wikizahl").fetchone()[0] == 0
+
+
+def _abschnittsweise(ablage, art, kennung, datei, anzahl):
+    """Alle Artikel einer Kategorie in Abschnitten, wie die Seite sie beim Scrollen holt."""
+    alle, nach = [], ""
+    for _ in range(50):
+        a = abfrage.kategorie(ablage, art, kennung, 0.7, datei, nach=nach, anzahl=anzahl)
+        alle += [(x.buch, x.pfad) for x in a.artikel]
+        if not a.weiter:
+            return alle
+        nach = a.weiter
+    raise AssertionError("hört nicht auf")
+
+
+async def test_abschnitte_ergeben_die_ganze_liste(umgebung):
+    """HELF-541: beim Scrollen kommt jeder Artikel genau einmal, in derselben Folge wie in einem Stück."""
+    j, ablage, datei = umgebung
+    await j.pruefen()
+    await j._arbeit(Kontext(KENNUNG))
+    ganz = [(x.buch, x.pfad) for x in abfrage.kategorie(ablage, "enzyklopaedie", "natur", 0.7, datei, anzahl=200).artikel]
+    assert len(ganz) >= 3
+    for anzahl in (1, 2, 3):
+        assert _abschnittsweise(ablage, "enzyklopaedie", "natur", datei, anzahl) == ganz
+    with pytest.raises(abfrage.FalscheMarke):
+        abfrage.kategorie(ablage, "enzyklopaedie", "natur", 0.7, datei, nach="kaputt!")

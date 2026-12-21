@@ -40,12 +40,16 @@ def router(geruest: Geruest, ablage: Katalogablage, bibliothek: Bibliothek, auft
     async def kategorie(art: Art, kennung: str = Query(min_length=1, max_length=2000, description="Kennung der Kategorie; "
                                                        "`vorschlaege`: alle unsicheren Zuordnungen, `ohne`: ohne Einordnung"),
                         buch: str = Query("", max_length=400, description="nur Artikel dieser Fassung"),
-                        ab: int = Query(0, ge=0), anzahl: int = Query(50, ge=1, le=200)) -> Kategorieansicht:
+                        nach: str = Query("", max_length=4000, description="Marke `weiter` des vorigen Abschnitts; "
+                                                                           "leer: der erste"),
+                        anzahl: int = Query(50, ge=1, le=200)) -> Kategorieansicht:
         try:
             return await asyncio.to_thread(abfrage.kategorie, ablage, art, kennung, schwelle(), kategoriedatei,
-                                           buch, ab, anzahl)
+                                           buch, nach, anzahl)
         except abfrage.KeineKategorie as f:
             raise HTTPException(404, "Keine solche Kategorie") from f
+        except abfrage.FalscheMarke as f:
+            raise HTTPException(400, "Die Marke für den nächsten Abschnitt ist ungültig") from f
 
     @r.post("/{art}/entscheidung", status_code=204, dependencies=[geruest.mensch],
             summary="Eine Zuordnung bestätigen oder verwerfen")

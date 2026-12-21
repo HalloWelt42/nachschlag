@@ -157,3 +157,15 @@ async def test_bei_fehlern_der_bibliothek_bleibt_alles(umgebung):
     bib.buecher, bib.fehler = [], ["php_en_all_2026-01.zim: kaputt"]
     await j.pruefen()
     assert abfrage.art_stand(ablage, "dokumentation", 0.7).artikel == 5
+
+
+async def test_abschnitte_aus_eigenem_index(umgebung):
+    """HELF-541: Bücher mit eigenem Index liefern beim Scrollen jeden Artikel genau einmal."""
+    from test_katalog_wiki import _abschnittsweise
+    j, _auftraege, ablage, _bib, _p = umgebung
+    await j.pruefen()
+    await j._arbeit(Kontext("php_en_all_2026-01"))
+    ganz = [(x.buch, x.pfad) for x in abfrage.kategorie(ablage, "dokumentation", "sprachen", 0.7, lambda _b: None,
+                                                          anzahl=200).artikel]
+    assert len(ganz) == 2
+    assert _abschnittsweise(ablage, "dokumentation", "sprachen", lambda _b: None, 1) == ganz

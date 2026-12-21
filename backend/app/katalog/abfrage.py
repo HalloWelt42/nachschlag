@@ -8,6 +8,7 @@ in der Ordnung der Titel, gemischt wird beim Lesen."""
 
 from __future__ import annotations
 
+import base64
 import heapq
 import itertools
 import sqlite3
@@ -18,7 +19,9 @@ from ..kategorien.schema import ordnung
 from ..modell.buch import Art
 from . import wiki
 from .ablage import Katalogablage
-from .modelle import Buchzahl, Kategorieansicht, Katalogart, Katalogartikel, Katalogbaum, Oberkategorie, Pfadteil, Unterkategorie
+from pydantic import ValidationError
+
+from .modelle import Buchzahl, Fortsetzung, Kategorieansicht, Katalogart, Katalogartikel, Katalogbaum, Oberkategorie, Pfadteil, Unterkategorie
 from .ordnen import OHNE
 
 #: die Kategoriedatei einer Fassung (WIKI-75); keine: None
@@ -38,6 +41,28 @@ _UNSICHER = "z.sicherheit < ? AND z.herkunft NOT IN ('offen', 'nutzer')"
 
 class KeineKategorie(LookupError):
     pass
+
+
+class FalscheMarke(ValueError):
+    pass
+
+
+def marke(f: Fortsetzung) -> str:
+    return base64.urlsafe_b64encode(f.model_dump_json(exclude_defaults=True).encode()).decode().rstrip("=")
+
+
+def fortsetzung(text: str) -> Fortsetzung:
+    """Die Marke `weiter` eines Abschnitts zurück; leer: von vorn."""
+    if not text:
+        return Fortsetzung()
+    try:
+        return Fortsetzung.model_validate_json(base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)))
+    except (ValueError, ValidationError) as f:
+        raise FalscheMarke(text) from f
+
+
+#: ein Artikel mit seiner Stelle in seiner Quelle (eigener Index: Ordnung, Buch, Pfad; Wiki: Nummer der Seite)
+_Stelle = tuple[Katalogartikel, tuple[str, str, str] | int]
 
 
 def _zahl(v: sqlite3.Connection, kennung: str) -> int:
@@ -95,42 +120,58 @@ def _pfad(v: sqlite3.Connection, kennung: str) -> list[Pfadteil]:
     return teile
 
 
-def _eigene(v: sqlite3.Connection, ast: str, quelle: str, werte: list, buch: str, bis: int, schwelle: float) -> list[Katalogartikel]:
-    """Die ersten `bis` Seiten der Bücher mit eigenem Index im Ast, je Seite die sicherste Zuordnung."""
+def _eigene(v: sqlite3.Connection, quelle: str, werte: list, buch: str, nach: tuple[str, str, str] | None, anzahl: int,
+            schwelle: float) -> list[_Stelle]:
+    """Die nächsten `anzahl` Seiten der Bücher mit eigenem Index im Ast nach der Stelle `nach`, je Seite die sicherste
+    Zuordnung, in der Ordnung der Titel wie die Wikis (darum mit derselben Funktion in SQLite)."""
+    v.create_function("ordnung", 1, ordnung, deterministic=True)
     nur_buch = " AND z.buch = ?" if buch else ""
+    danach = " AND (ordnung(s.titel), z.buch, z.pfad) > (?, ?, ?)" if nach else ""
     # SQLite nimmt die übrigen Spalten aus der Zeile mit dem Höchstwert
-    zeilen = v.execute(f"""{ast} SELECT z.buch, z.pfad, s.titel, z.etikett, z.kategorie, max(z.sicherheit), z.herkunft
-                           {quelle.replace("FROM zuordnung z", "FROM zuordnung z JOIN seite s USING (buch, pfad)")}{nur_buch}
-                           GROUP BY z.buch, z.pfad ORDER BY s.titel COLLATE NOCASE, z.buch LIMIT ?""",  # noqa: S608
-                       [*werte, *([buch] if buch else []), bis]).fetchall()
-    aus = [Katalogartikel(buch=z[0], pfad=z[1], titel=z[2], etikett=z[3], kategorie=z[4], sicherheit=z[5], herkunft=z[6],
-                          vorschlag=z[5] < schwelle and z[6] not in ("offen", "nutzer")) for z in zeilen]
-    return sorted(aus, key=lambda a: (ordnung(a.titel), a.buch))
+    zeilen = v.execute(f"""SELECT z.buch, z.pfad, s.titel, z.etikett, z.kategorie, max(z.sicherheit), z.herkunft,
+                                  ordnung(s.titel) AS o
+                           {quelle.replace("zuordnung z", "zuordnung z JOIN seite s USING (buch, pfad)")}{nur_buch}{danach}
+                           GROUP BY z.buch, z.pfad ORDER BY o, z.buch, z.pfad LIMIT ?""",  # noqa: S608
+                       [*werte, *([buch] if buch else []), *(nach or ()), anzahl]).fetchall()
+    return [(Katalogartikel(buch=z[0], pfad=z[1], titel=z[2], etikett=z[3], kategorie=z[4], sicherheit=z[5], herkunft=z[6],
+                            vorschlag=z[5] < schwelle and z[6] not in ("offen", "nutzer")), (z[7], z[0], z[1])) for z in zeilen]
 
 
 def _namen(v: sqlite3.Connection, kennung: str) -> str:
     return " / ".join(p.name for p in _pfad(v, kennung))
 
 
-def _aus_wiki(v: sqlite3.Connection, datei: Kategoriedatei, buchnr: int, buch: str, ast: str | None, artikel: int,
-              seiten: int, bis: int, schwelle: float) -> list[Katalogartikel]:
-    """Die ersten `bis` Seiten einer Fassung eines Wikis im Ast der Kategorie `ast` (None: alle unsicheren), in der
-    Ordnung der Titel (die Nummern der Kategoriedatei folgen ihr)."""
+def _ast_merken(v: sqlite3.Connection, kennung: str) -> None:
+    """Den Ast unter `kennung` einmal je Abruf auflösen, als Kennungen (`ast_kat`) und als Nummern der Wikis (`ast_nr`),
+    in temporären Tabellen der Verbindung. Große Äste haben über hunderttausend Kategorien (Geographie mit den
+    gewachsenen Unterkategorien der Wikis): je Buch neu aufgelöst kostete das je Buch rund eine Sekunde."""
+    # ohne Schlüssel (der Baum hat jede Kennung einmal): ungeordnet eingefügt ist das ein Drittel schneller; gelesen wird
+    # sie nur der Reihe nach, mit dem Index der anderen Tabelle je Kennung (gemessen 22.12.2026 an Geographie, 190.682)
+    v.execute("CREATE TEMP TABLE ast_kat (kennung TEXT NOT NULL)")
+    v.execute(f"{_AST} INSERT INTO ast_kat SELECT k FROM ast", [kennung])  # noqa: S608
+    v.execute("CREATE TEMP TABLE ast_nr (nr INTEGER PRIMARY KEY)")
+    v.execute("INSERT INTO ast_nr SELECT nr FROM ast_kat JOIN katnr USING (kennung) ORDER BY nr")
+
+
+def _aus_wiki(v: sqlite3.Connection, datei: Kategoriedatei, buchnr: int, buch: str, im_ast: bool, artikel: int,
+              seiten: int, nach: int, anzahl: int, schwelle: float) -> list[_Stelle]:
+    """Die nächsten `anzahl` Seiten einer Fassung eines Wikis nach der Seite `nach` im gemerkten Ast (`im_ast`, sonst
+    alle unsicheren), in der Ordnung der Titel (die Nummern der Kategoriedatei folgen ihr)."""
     pfad = datei(buch)
     if pfad is None:
         return []
-    if ast is None:
-        cte, bedingung, werte = "", "w.sicherheit > 0 AND w.sicherheit < ?", [schwelle]
+    if not im_ast:
+        bedingung, werte = "w.sicherheit > 0 AND w.sicherheit < ?", [schwelle]
         dicht = True
-    else:   # der Ast als Unterabfrage: große Äste haben mehr Kategorien, als SQLite Platzhalter erlaubt
-        cte, bedingung, werte = _AST, "w.kat IN (SELECT nr FROM katnr WHERE kennung IN ast)", [ast]
+    else:
+        bedingung, werte = "w.kat IN ast_nr", []
         dicht = artikel >= DICHT * seiten
     # ein dichter Ast (viele Seiten des Buchs): in der Folge der Seiten gehen, bis genug da sind; ein dünner: seine
     # Kategorien lesen und sortieren (in der Folge der Seiten fänden sich seine wenigen erst nach langem Suchen)
     index = "INDEXED BY wikiseite_seite" if dicht else ""
-    zeilen = v.execute(f"""{cte} SELECT w.seite, n.kennung, max(w.sicherheit) FROM wikiseite w {index} JOIN katnr n ON n.nr = w.kat
-                           WHERE w.buch = ? AND {bedingung} GROUP BY w.seite ORDER BY w.seite LIMIT ?""",  # noqa: S608
-                       [*werte, buchnr, bis]).fetchall()
+    zeilen = v.execute(f"""SELECT w.seite, n.kennung, max(w.sicherheit) FROM wikiseite w {index} JOIN katnr n ON n.nr = w.kat
+                           WHERE w.buch = ? AND w.seite > ? AND {bedingung} GROUP BY w.seite ORDER BY w.seite LIMIT ?""",  # noqa: S608
+                       [buchnr, nach, *werte, anzahl]).fetchall()
     seiten = wiki.seiten_lesen(pfad, [z[0] for z in zeilen])
     namen: dict[str, str] = {}
     aus = []
@@ -139,41 +180,53 @@ def _aus_wiki(v: sqlite3.Connection, datei: Kategoriedatei, buchnr: int, buch: s
             continue
         if kennung not in namen:
             namen[kennung] = _namen(v, kennung)
-        aus.append(Katalogartikel(buch=buch, pfad=seiten[seite][0], titel=seiten[seite][1], etikett=namen[kennung],
-                                  kategorie=kennung, sicherheit=sicherheit, herkunft="wiki" if sicherheit < 1 else "nutzer",
-                                  vorschlag=0 < sicherheit < schwelle))
+        aus.append((Katalogartikel(buch=buch, pfad=seiten[seite][0], titel=seiten[seite][1], etikett=namen[kennung],
+                                   kategorie=kennung, sicherheit=sicherheit, herkunft="wiki" if sicherheit < 1 else "nutzer",
+                                   vorschlag=0 < sicherheit < schwelle), seite))
     return aus
 
 
-def _gemischt(quellen: list[list[Katalogartikel]], ab: int, anzahl: int) -> list[Katalogartikel]:
-    def schluessel(a: Katalogartikel) -> tuple[str, str]:
-        return ordnung(a.titel), a.buch
-    alle: Iterator[Katalogartikel] = heapq.merge(*quellen, key=schluessel)
-    return list(itertools.islice(alle, ab, ab + anzahl))
+def _gemischt(quellen: list[list[_Stelle]], nach: Fortsetzung, anzahl: int) -> tuple[list[Katalogartikel], str]:
+    """Die nächsten `anzahl` Artikel aller Quellen in der Ordnung der Titel und die Marke für den Abschnitt danach (leer,
+    wenn es keinen mehr gibt). Jede Quelle hat dafür schon `anzahl` geliefert; die Marke hält fest, wie weit jede kam."""
+    def schluessel(s: _Stelle) -> tuple[str, str, str]:
+        return ordnung(s[0].titel), s[0].buch, s[0].pfad
+    alle: Iterator[_Stelle] = heapq.merge(*quellen, key=schluessel)
+    genommen = list(itertools.islice(alle, anzahl))
+    weiter = nach.model_copy(deep=True)
+    for artikel, stelle in genommen:
+        if isinstance(stelle, int):
+            weiter.wikis[artikel.buch] = stelle
+        else:
+            weiter.eigen = stelle
+    return [a for a, _ in genommen], marke(weiter) if len(genommen) == anzahl else ""
 
 
 def kategorie(ablage: Katalogablage, art: Art, kennung: str, schwelle: float, datei: Kategoriedatei, buch: str = "",
-              ab: int = 0, anzahl: int = 50) -> Kategorieansicht:
-    """Eine Kategorie mit dem ganzen Ast darunter; `VORSCHLAEGE` sammelt alle unsicheren Zuordnungen der Art."""
+              nach: str = "", anzahl: int = 50) -> Kategorieansicht:
+    """Eine Kategorie mit dem ganzen Ast darunter; `VORSCHLAEGE` sammelt alle unsicheren Zuordnungen der Art. Die Artikel
+    kommen in Abschnitten: `nach` ist die Marke `weiter` des vorigen (leer: der erste)."""
+    stand = fortsetzung(nach)
     with ablage.lesen(art) as v:
         if v is None:
             raise KeineKategorie(kennung)
         if kennung == VORSCHLAEGE:
             name, pfad, unter = "Vorschläge", [Pfadteil(kennung=VORSCHLAEGE, name="Vorschläge")], []
             quelle, werte = f"FROM zuordnung z WHERE {_UNSICHER}", [schwelle]
-            cte, ast = "", None
+            im_ast = False
         else:
             pfad = _pfad(v, kennung)
             if not pfad:
                 raise KeineKategorie(kennung)
             name, unter = pfad[-1].name, _unter(v, kennung)
-            cte, quelle, werte = _AST, "FROM zuordnung z WHERE z.kategorie IN ast", [kennung]
-            ast = kennung
+            _ast_merken(v, kennung)
+            quelle, werte = "FROM ast_kat a, zuordnung z WHERE z.kategorie = a.kennung", []
+            im_ast = True
         zahlen = {z[0]: z[1] for z in v.execute(
-            f"{cte} SELECT z.buch, count(DISTINCT z.pfad) {quelle} GROUP BY z.buch", werte)}  # noqa: S608
+            f"SELECT z.buch, count(DISTINCT z.pfad) {quelle} GROUP BY z.buch", werte)}  # noqa: S608
         wikis = [(z[0], z[1]) for z in v.execute("SELECT nr, buch FROM wikibuch")]
         for nr, b in wikis:
-            if ast is None:
+            if not im_ast:
                 n = v.execute("SELECT count(DISTINCT seite) FROM wikiseite WHERE buch=? AND sicherheit > 0 AND sicherheit < ?",
                               (nr, schwelle)).fetchone()[0] if schwelle > wiki.sicherheit(wiki.TIEFE) else 0
             else:
@@ -183,13 +236,13 @@ def kategorie(ablage: Katalogablage, art: Art, kennung: str, schwelle: float, da
                 zahlen[b] = n
         buecher = sorted((Buchzahl(buch=b, artikel=n) for b, n in zahlen.items()), key=lambda b: -b.artikel)
         gesamt = zahlen.get(buch, 0) if buch else sum(zahlen.values())
-        bis = ab + anzahl
-        quellen = [_eigene(v, cte, quelle, werte, buch, bis, schwelle)]
+        quellen = [_eigene(v, quelle, werte, buch, stand.eigen, anzahl, schwelle)]
         seiten = dict(v.execute("SELECT buch, seiten FROM stand"))
-        quellen += [_aus_wiki(v, datei, nr, b, ast, zahlen[b], seiten.get(b, 0), bis, schwelle) for nr, b in wikis
-                    if zahlen.get(b) and (not buch or b == buch)]
+        quellen += [_aus_wiki(v, datei, nr, b, im_ast, zahlen[b], seiten.get(b, 0), stand.wikis.get(b, 0), anzahl, schwelle)
+                    for nr, b in wikis if zahlen.get(b) and (not buch or b == buch)]
+        artikel, weiter = _gemischt(quellen, stand, anzahl)
         return Kategorieansicht(art=art, kennung=kennung, name=name, pfad=pfad, unter=unter, buecher=buecher, gesamt=gesamt,
-                                artikel=_gemischt(quellen, ab, anzahl))
+                                artikel=artikel, weiter=weiter)
 
 
 def wikifassung(ablage: Katalogablage, art: Art, buch: str) -> bool:

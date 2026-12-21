@@ -1,8 +1,8 @@
 <script lang="ts">
   // Eine Kategorie eines Buchs mit Kategorien (WIKI-75): Beschreibung, Oberkategorien, Unterkategorien als Kacheln und
   // alle Seiten darin, nach Anfangsbuchstaben gruppiert (wie in der Quelle, aber vollständig), mit Filter im stehenden Kopf.
-  // Kategorien aus der Kategoriendatei (Wikipedia) können riesig sein: die ersten Seiten kommen mit, weitere auf Knopfdruck.
-  import { Seitenkopf } from "appkern-oberflaeche";
+  // Kategorien aus der Kategoriendatei (Wikipedia) können riesig sein: die ersten Seiten kommen mit, weitere beim Rollen.
+  import { Nachladen, Seitenkopf, seitenFehler } from "appkern-oberflaeche";
   import { kategorieSeitenHolen } from "../lib/schnittstelle";
   import type { Artikel, Kategorieverweis } from "../lib/typen";
   import { lesen, lesenZiel } from "../lib/ziele";
@@ -13,12 +13,17 @@
   let filter = $state("");
   let nachgeladen = $state<Kategorieverweis[]>([]);
   let laedt = $state(false);
+  let fehler = $state("");
+  /** kam ein leerer Abschnitt, ist die Liste zu Ende, was die Zahl der Quelle auch sagt (sonst lüde es endlos nach) */
+  let erschoepft = $state(false);
   $effect(() => {
     void artikel.pfad;
     nachgeladen = [];
+    fehler = "";
+    erschoepft = false;
   });
   const alle = $derived([...k.seiten, ...nachgeladen]);
-  const gesamt = $derived(Math.max(k.seiten_gesamt ?? 0, alle.length));
+  const gesamt = $derived(erschoepft ? alle.length : Math.max(k.seiten_gesamt ?? 0, alle.length));
   const fehlen = $derived(gesamt - alle.length);
   const f = $derived(filter.trim().toLowerCase());
   const seiten = $derived(f ? alle.filter((s) => s.titel.toLowerCase().includes(f)) : alle);
@@ -26,8 +31,16 @@
     const letzte = alle.at(-1)?.nr;
     if (letzte == null || laedt) return;
     laedt = true;
+    const pfad = artikel.pfad;
     try {
-      nachgeladen = [...nachgeladen, ...(await kategorieSeitenHolen(artikel.buch, artikel.pfad, letzte))];
+      const neu = await kategorieSeitenHolen(artikel.buch, pfad, letzte);
+      if (pfad === artikel.pfad) {
+        nachgeladen = [...nachgeladen, ...neu];
+        erschoepft = !neu.length;
+      }
+      fehler = "";
+    } catch (e) {
+      fehler = seitenFehler(e);
     } finally {
       laedt = false;
     }
@@ -92,9 +105,8 @@
           {/each}
         </div>
         {#if f && !seiten.length}<p class="ueb-leise">Keine Seite passt zu "{filter}".</p>{/if}
-        {#if fehlen > 0}
-          <button class="knopf kat-weitere" onclick={weitere} disabled={laedt}>
-            <i class="fa-solid {laedt ? 'fa-spinner fa-spin' : 'fa-angles-down'}"></i>Weitere Seiten ({zahl(fehlen)} fehlen noch)</button>
+        {#if fehlen > 0 && !f}
+          <Nachladen geladen={alle.length} {gesamt} {laedt} {fehler} onmehr={weitere} einheit={k.einheit ?? "Seiten"} />
         {/if}
       </section>
     {/if}

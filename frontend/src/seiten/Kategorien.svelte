@@ -3,8 +3,8 @@
   // eingeordnet (Job "Kategorien ordnen"). Oben die Arten, darunter die Oberkategorien mit ihren größten
   // Unterkategorien; eine Kategorie zeigt Pfad, Unterkategorien und die Artikel ihres ganzen Asts aus allen Büchern, mit
   // Filter je Buch. Unsicher Eingeordnetes ist ein Vorschlag: Passt oder Passt nicht gilt für das Buch über alle
-  // Fassungen. Der Pfad: /kategorien/<art>/<kennung der Kategorie>.
-  import { gehe, navigation, toast } from "appkern-oberflaeche";
+  // Fassungen. Die Artikel laden beim Rollen abschnittsweise nach (Marke `weiter`). Der Pfad: /kategorien/<art>/<kennung>.
+  import { gehe, Nachladen, navigation, seitenFehler, toast } from "appkern-oberflaeche";
   import { onMount } from "svelte";
   import { ART_NAME, ART_SYMBOL } from "../lib/arten";
   import { bibliothekLaden, buchName, zahl } from "../lib/bibliothek.svelte";
@@ -12,7 +12,7 @@
   import type { Art, Katalogartikel, Katalogbaum, Kategorieansicht, Katalogstand } from "../lib/typen";
   import { lesenZiel } from "../lib/ziele";
 
-  const SEITE = 50;
+  const ABSCHNITT = 50;
   /** so viele Unterkategorien zeigt eine Kategorie, bevor "weitere" den Rest aufklappt */
   const UNTER_ZUERST = 12;
   onMount(() => void bibliothekLaden());
@@ -23,7 +23,11 @@
   let fehler = $state("");
   let buch = $state("");
   let laedt = $state(false);
+  let nachlaedt = $state(false);
+  let nachladefehler = $state("");
   let alleUnter = $state(false);
+  /** zählt jedes Laden von vorn: ein Abschnitt, der danach ankommt, gehört zu einer anderen Sicht und fällt weg */
+  let sicht = 0;
 
   const art = $derived((navigation.teile[0] ?? stand?.arten[0]?.art ?? "") as Art | "");
   const kennung = $derived(navigation.teile.slice(1).join("/"));
@@ -49,27 +53,46 @@
     void laden(a, k);
   });
 
-  async function laden(a: Art, k: string, ab = 0, nurBuch = ""): Promise<void> {
+  async function laden(a: Art, k: string, nurBuch = ""): Promise<void> {
+    const mein = ++sicht;
     laedt = true;
     fehler = "";
+    nachladefehler = "";
     try {
       if (!k) {
         ansicht = null;
         baum = await katalogBaumHolen(a);
       } else {
-        const neu = await katalogKategorieHolen(a, k, { buch: nurBuch, ab, anzahl: SEITE });
-        ansicht = ab && ansicht ? { ...neu, artikel: [...ansicht.artikel, ...neu.artikel] } : neu;
+        const neu = await katalogKategorieHolen(a, k, { buch: nurBuch, anzahl: ABSCHNITT });
+        if (mein === sicht) ansicht = neu;
       }
     } catch (f) {
-      fehler = f instanceof Error ? f.message : String(f);
+      if (mein === sicht) fehler = seitenFehler(f);
     } finally {
-      laedt = false;
+      if (mein === sicht) laedt = false;
+    }
+  }
+
+  /** der nächste Abschnitt, sobald das Ende der Liste in Sicht kommt */
+  async function nachladen(): Promise<void> {
+    const v = ansicht;
+    if (!art || !v?.weiter || nachlaedt) return;
+    const mein = sicht;
+    nachlaedt = true;
+    try {
+      const neu = await katalogKategorieHolen(art, kennung, { buch, nach: v.weiter, anzahl: ABSCHNITT });
+      if (mein === sicht && ansicht === v) ansicht = { ...v, artikel: [...v.artikel, ...neu.artikel], weiter: neu.weiter };
+      nachladefehler = "";
+    } catch (f) {
+      if (mein === sicht) nachladefehler = seitenFehler(f);
+    } finally {
+      nachlaedt = false;
     }
   }
 
   function filtern(b: string): void {
     buch = b;
-    if (art) void laden(art, kennung, 0, b);
+    if (art) void laden(art, kennung, b);
   }
 
   async function entscheiden(a: Katalogartikel, urteil: "ja" | "nein"): Promise<void> {
@@ -77,7 +100,14 @@
     try {
       await katalogEntscheiden(art, { buch: a.buch, pfad: a.pfad, kategorie: a.kategorie, urteil });
       toast(urteil === "ja" ? `"${a.titel}" bleibt in dieser Kategorie.` : `"${a.titel}" ist aus dieser Kategorie genommen.`, "gut");
-      await Promise.all([laden(art, kennung, 0, buch), standLaden()]);
+      // in der Liste nachziehen statt neu laden: so bleibt die Stelle, bis zu der gerollt ist
+      if (ansicht) {
+        const gleich = (x: Katalogartikel) => x.buch === a.buch && x.pfad === a.pfad;
+        ansicht = urteil === "ja"
+          ? { ...ansicht, artikel: ansicht.artikel.map((x) => gleich(x) ? { ...x, vorschlag: false, sicherheit: 1, herkunft: "nutzer" } : x) }
+          : { ...ansicht, artikel: ansicht.artikel.filter((x) => !gleich(x)), gesamt: ansicht.gesamt - 1 };
+      }
+      await standLaden();
     } catch (f) {
       toast(`Nicht gespeichert: ${f instanceof Error ? f.message : String(f)}`, "warn");
     }
@@ -177,9 +207,9 @@
             {#if !laedt}<li class="leer-hinweis">Hier steht kein Artikel.</li>{/if}
           {/each}
         </ol>
-        {#if ansicht.artikel.length < ansicht.gesamt}
-          <div class="katalog-mehr"><button class="knopf" disabled={laedt}
-            onclick={() => art && laden(art, kennung, ansicht?.artikel.length ?? 0, buch)}>Weitere {Math.min(SEITE, ansicht.gesamt - ansicht.artikel.length)}</button></div>
+        {#if ansicht.artikel.length}
+          <Nachladen geladen={ansicht.artikel.length} gesamt={ansicht.gesamt} weiter={!!ansicht.weiter} laedt={nachlaedt}
+                     fehler={nachladefehler} onmehr={nachladen} einheit="Artikel" />
         {/if}
       {/if}
     </div>

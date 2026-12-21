@@ -385,4 +385,6 @@ export interface Katalogbaum { art: Art; ober: Katalogober[] }
 export interface Katalogartikel { buch: string; pfad: string; titel: string; etikett: string; kategorie: string; sicherheit: number;
   herkunft: string; vorschlag: boolean }
 export interface Kategorieansicht { art: Art; kennung: string; name: string; pfad: { kennung: string; name: string }[];
-  unter: Katalogunter[]; buecher: { buch: string; artikel: number }[]; gesamt: number; artikel: Katalogartikel[] }
+  unter: Katalogunter[]; buecher: { buch: string; artikel: number }[]; gesamt: number; artikel: Katalogartikel[];
+  /** Marke für den nächsten Abschnitt; leer: das waren alle */
+  weiter: string }
