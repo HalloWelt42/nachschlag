@@ -70,7 +70,7 @@
 @keyframes suchlauf { from { background-position: -70% 0; } to { background-position: 170% 0; } }
 
 /* ----- Rahmen der Artikelseite ----- */
-.artikel-kopf { padding: var(--a4) var(--a5) var(--a2); background: var(--hg); transition: margin-top var(--ruhig) ease; }
+.artikel-kopf { padding: var(--a4) var(--a5) var(--a2); background: var(--hg); }
 /* Lesedesign: Kopf und Text in denselben Spalten (Inhalt, Text, Rand), damit Titel und Werkzeuge über dem Text fluchten */
 .artikel-kopf.mit-spalten { display: grid; grid-template-columns: var(--spalten-artikel); column-gap: var(--luecke-artikel); justify-content: center; }
 .artikel-kopf.mit-spalten > * { grid-column: text-start / rand-end; min-width: 0; }
@@ -121,7 +121,6 @@
    Recherche, Über diesen Artikel). Die Spalten gelten für den Kopf des Artikels genauso (gleiche Marke), damit Titel und
    Text fluchten. Schmaler rutscht die Randspalte unter den Text, noch schmaler fällt der Inhalt weg (Container der Seite). */
 .seite:has(> .inhalt-stufe > .artikel-kopf), [data-rahmen="inhalt"]:has(> .inhalt-stufe > .artikel-kopf) { container: artikelseite / inline-size; }
-.seite:has(> .inhalt-stufe > .artikel-kopf) { overflow: clip; }       /* der weichende Kopf verschwindet nach oben */
 .inhalt-stufe:has(> .artikel-kopf) { --spalten-artikel: [inhalt-start] var(--spalte-inhalt) [inhalt-end text-start] minmax(0, var(--lese-breite)) [text-end rand-start] var(--spalte-rand) [rand-end]; }
 .lesen { display: grid; grid-template-columns: var(--spalten-artikel); column-gap: var(--luecke-artikel); justify-content: center; padding: var(--a3) var(--a5) var(--a7); }
 /* Bänder zwischen Kopf und Text (Fundstelle, Übersetzung, Fassung) stehen in der Flucht des Textes bis zum Ende der Randspalte */
@@ -197,14 +196,11 @@
 .artikel-text .klade td.linie-links { box-shadow: inset 2px 0 0 var(--text-3); border-radius: 0; }
 .artikel-text .klade td.linie-links.linie-unten { box-shadow: inset 2px 0 0 var(--text-3), inset 0 -2px 0 var(--text-3); border-radius: 0; }
 
-/* Steckbrief (Infobox und Taxobox der Quelle, neu gesetzt): über dem Text, nie daneben; das Bild links, die Werte rechts,
-   ohne Kasten (HELF-537, Entwurf 02) */
-.steckbrief { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--a5); align-items: start; margin: var(--a2) 0 var(--a5);
-              font-size: var(--klein); line-height: 1.45; font-family: var(--schrift); }
+/* Steckbrief (Infobox und Taxobox der Quelle, neu gesetzt): über dem Text, nie daneben; das Bild zuoberst, darunter
+   Titel und Werte, ohne Kasten (HELF-537, Nutzer 21.12.2026: "Bild lieber drüber") */
+.steckbrief { display: flex; flex-direction: column; margin: var(--a2) 0 var(--a5); font-size: var(--klein); line-height: 1.45; font-family: var(--schrift); }
 .steckbrief > [role="presentation"] { display: contents; }
-.steckbrief:has(.steckbrief-bild) { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); }
-.steckbrief > *, .steckbrief > [role="presentation"] > * { grid-column: -2 / -1; }
-.steckbrief .steckbrief-bild { grid-column: 1; grid-row: 1 / span 20; }
+.steckbrief .steckbrief-bild { order: -1; margin-bottom: var(--a3); max-width: min(100%, 26rem); }
 .steckbrief-kopf { font-size: var(--marke); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 .steckbrief-unter { margin: 0; color: var(--nebentext); }
 .steckbrief-bild { margin: 0; }
@@ -217,7 +213,6 @@
 .steckbrief-werte dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .steckbrief-name { margin: var(--a2) 0 0; font-size: var(--gross); }
 .steckbrief-name span { font-size: var(--klein); color: var(--nebentext); }
-@container (max-width: 34rem) { .steckbrief:has(.steckbrief-bild) { grid-template-columns: minmax(0, 1fr); } .steckbrief .steckbrief-bild { grid-row: auto; max-width: 22rem; } }
 
 /* Formeln: MathML, vom Browser in der Textfarbe gesetzt; abgesetzte Formeln mit eigenem Rollfeld (nie die Seite) */
 .artikel-text math { font-size: 1.08em; }
@@ -501,6 +496,21 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 @keyframes sprechen { 50% { opacity: .65; } }
 .sprech-stand { font-size: var(--marke); color: var(--gefahr); }
 /* Mitlesen beim Vorlesen (WIKI-8): der gesprochene Satz */
+/* Schnellsuche im Artikel (HELF-537): markiert, ohne den Text anzufassen; der aktuelle Treffer kräftiger */
+::highlight(schnellsuche) { background-color: color-mix(in srgb, var(--markierung) 70%, transparent); color: inherit; }
+::highlight(schnellsuche-jetzt) { background-color: var(--akzent-flaeche); color: var(--auf-akzent); }
+.schnellsuche { display: flex; flex-direction: column; gap: var(--a1); margin-bottom: var(--a5); }
+.schnellsuche .feld { display: flex; align-items: center; gap: var(--a2); padding: 0 var(--a2); border-radius: var(--r2); background: var(--mulde, var(--flaeche-2)); }
+.schnellsuche .feld i { color: var(--text-3); font-size: .9em; }
+.schnellsuche input { flex: 1; min-width: 0; border: 0; background: none; padding: 7px 0; font: inherit; color: var(--text); outline: none; }
+.schnellsuche input::-webkit-search-cancel-button { display: none; }
+.schnellsuche .zahl { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; color: var(--text-3); font-size: var(--marke); white-space: nowrap; }
+.schnellsuche .zeile { display: flex; align-items: center; gap: 2px; }
+.schnellsuche .umschalter { display: flex; flex: 1; gap: 2px; }
+.schnellsuche .umschalter button { flex: 1; border: 0; background: none; padding: 3px var(--a2); border-radius: var(--r2); font: inherit; font-size: var(--marke);
+                                   color: var(--text-3); cursor: pointer; }
+.schnellsuche .umschalter button[aria-pressed="true"] { background: var(--wahl, var(--flaeche-2)); color: var(--text); font-weight: 600; }
+.schnellsuche .rund.klein { width: 26px; height: 26px; font-size: var(--marke); }
 ::highlight(vorlesen) { background-color: color-mix(in srgb, var(--akzent) 30%, transparent); }
 /* Recherchemodus (WIKI-31): Belege im Notizblatt */
 .belege { display: flex; flex-direction: column; gap: 6px; font-size: var(--klein); }

@@ -21,7 +21,7 @@
   import { gemerkt, lesestandMelden, meins, meinsLaden, merken, notieren, notizLoeschen, vergessen, verlaufHolen, vorliebeSetzen, wann,
            type Notiz, type NotizNeu } from "../lib/meins.svelte";
   import { markieren, stelleAus, type Stelle } from "../lib/stellen";
-  import { geraet, kopfZustand } from "appkern-oberflaeche";
+  import { geraet } from "appkern-oberflaeche";
   import NotizBlatt from "../teile/NotizBlatt.svelte";
   import ThemaWahl from "../teile/ThemaWahl.svelte";
   import Kategorienbaum from "../teile/Kategorienbaum.svelte";
@@ -46,6 +46,8 @@
   import { kommentareSetzen } from "../lib/kommentare";
   import Leuchtkasten from "../teile/Leuchtkasten.svelte";
   import { medienImArtikel, type Medium } from "../lib/medien";
+  import { infobox, mitInfobox } from "../lib/einleitung";
+  import Schnellsuche from "../teile/Schnellsuche.svelte";
   import { themenLaden } from "../lib/themen.svelte";
   import { anwenden as fassungAnwenden, bekannte as bekannteFassungen, fassungenAus, gemerkt as fassungGemerkt, merken as fassungMerken,
            type Fassungen } from "../lib/fassung";
@@ -905,10 +907,9 @@
   // Dialoge, Höhen nach dem Fenster) brauchen ein Fenster wie im Browser.
   let rahmen = $state<HTMLIFrameElement>();
   const kopfSchmal = $derived(artikel?.darstellung === "original");
+  const textMitInfobox = $derived(!artikel ? "" : artikel.steckbrief
+    ? mitInfobox(artikel.html, infobox(artikel.steckbrief.titel, artikel.steckbrief.html, !!artikel.steckbrief.code)) : artikel.html);
   let kopfOffen = $state(false);
-  // Der Kopf des Artikels weicht mit dem Kopf der Schale beim Rollen (HELF-537); am Telefon rollt er im Inhalt mit
-  let kopfHoehe = $state(0);
-  const kopfWeg = $derived(kopfZustand.eingeklappt && !geraet.mobil && !kopfOffen);
   // Fokus mit der Taste F, beenden mit Escape; nicht beim Schreiben und nicht mit Sondertasten
   function fokusTaste(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || artikel?.darstellung !== "lesedesign" || zeigeOriginal) return;
@@ -984,8 +985,7 @@
   <!-- Bücher, die nur im Original laufen (eigene Seite mit eigener Bedienung, WIKI-85): der Kopf ist eine schmale Zeile mit
        dem Pfad, Titel und Werkzeuge klappt ein Knopf auf (wie ein Menü), damit die Seite fast die ganze Fläche hat -->
   <div class="artikel-kopf" class:schmal={kopfSchmal} class:offen={kopfOffen} class:mit-spalten={artikel.darstellung === "lesedesign" && !zeigeOriginal}
-       data-art={buch?.art} bind:offsetHeight={kopfHoehe} inert={kopfWeg || undefined}
-       style:margin-top={kopfWeg ? `-${kopfHoehe}px` : null}>
+       data-art={buch?.art}>
     <!-- der Pfad ist anklickbar (WIKI-49): Quelle zur Startseite, Rubrik zu ihrer Seite (oder gefiltert auf der Startseite),
          der Titel nach oben -->
     <nav class="pfad" aria-label="Pfad"><i class="fa-solid fa-book"></i>
@@ -1165,8 +1165,10 @@
   {:else}
     <div class="rollfeld" style="padding: 0" bind:this={rollfeld}>
       <div class="lesen" class:ohne-inhalt={!inhalt.length && !artikel.nachbarn.length} class:mit-rand={mitRand} data-art={buch?.art} style:zoom={zoom}>
-        {#if inhalt.length || artikel.nachbarn.length}
+        {#if !nurBlatt}
           <nav class="inhalt" aria-label="Inhalt">
+            <Schnellsuche wurzel={text} abschnitt={aktivImInhalt} />
+            {#if inhalt.length}
             <div class="inhalt-titel" role="presentation" oncontextmenu={(e) => inhaltMenue(e)}>Inhalt</div>
             <ol>
               {#each inhalt as a, i (a.anker)}
@@ -1176,6 +1178,7 @@
                 </li>
               {/each}
             </ol>
+            {/if}
             <div class="lesestand"><span style="width: {Math.round(anteil * 100)}%"></span></div>
             <div class="lesestand-text">{Math.round(anteil * 100)} % gelesen · noch {restMinuten} Min</div>
             {#if artikel.nachbarn.length}
@@ -1192,15 +1195,10 @@
         {/if}
         {#if nurBlatt}<h1 class="blatt-titel" class:code-titel={artikel.titelart === "code"}>{artikel.titel}</h1>{/if}
         <article class="artikel" bind:this={artikelEl}>
-          {#if artikel.steckbrief}
-            <aside class="steckbrief">
-              <div class="steckbrief-kopf" class:code-titel={artikel.steckbrief.code}>{artikel.steckbrief.titel}</div>
-              <!-- vom Baustein gesäubert: nur erlaubte Elemente und Attribute, Verweise auf Wege der App -->
-              <div role="presentation" onclick={klick} onkeydown={() => {}}>{@html artikel.steckbrief.html}</div>
-            </aside>
-          {/if}
+          <!-- vom Baustein gesäubert: nur erlaubte Elemente und Attribute, Verweise auf Wege der App; die Infobox steht
+               im Einleitungstext (lib/einleitung.ts) -->
           <div class="artikel-text" lang={textSprache || undefined} bind:this={text} role="presentation"
-               onclick={klick} onkeydown={() => {}}>{@html artikel.html}</div>
+               onclick={klick} onkeydown={() => {}}>{@html textMitInfobox}</div>
           {#if artikel.kategorien?.length}
             <!-- Kategorien der Seite, wie das Buch sie nennt (WIKI-75) -->
             <nav class="artikel-kategorien" aria-label="Kategorien">

@@ -7,5 +7,8 @@ import "flag-icons/css/flag-icons.min.css";
 import "./stil/nachschlag.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
+import { fremdeVerweiseImNeuenTab } from "./lib/fremde-verweise";
 
 mount(App, { target: document.getElementById("app")! });
+
+fremdeVerweiseImNeuenTab();

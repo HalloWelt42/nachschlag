@@ -70,5 +70,5 @@
 
 <!-- Rechner: Kopf mit Suche, darunter die Bereiche (Lesen als Wörter, Meins und App als Symbole), Fuß des Hauses; der Kopf
      klappt beim Rollen ein (HELF-537, Entwurf 02 Lesesaal). Telefon: unten Start, Suche, Artikel, Bibliothek, Menü -->
-<Schale {bereiche} {einstellungen} fassung={__APP_FASSUNG__} {kopfMitte} form="kopf" kopfNavigation="zeile" einklappen
+<Schale {bereiche} {einstellungen} fassung={__APP_FASSUNG__} {kopfMitte} form="kopf" kopfNavigation="zeile" telefonEinklappen={["lesen"]}
         praegung="schlicht" schriftzug="Nachschlag" marke="/favicon.svg" ansicht={{ schrift: "mittel" }} auftraegeTitel="Jobs" auftraegeReiter={false} />

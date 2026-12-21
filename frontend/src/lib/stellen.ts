@@ -4,7 +4,7 @@
 
 const DAVOR_ZEICHEN = 60;
 const ZITAT_HOECHSTENS = 4000;
-const NICHT_TEXT = "button, .gilt-marke, .notiz-marke";
+const NICHT_TEXT = "button, .gilt-marke, .notiz-marke, .steckbrief";       // die Infobox steht im Text (HELF-537), gehört aber nicht dazu
 
 export interface Stelle {
   zitat: string;
