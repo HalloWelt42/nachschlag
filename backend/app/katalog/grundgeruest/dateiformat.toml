@@ -1,0 +1,43 @@
+# Grundgerüst der Kategorien für Dateiformate (HELF-541, docs/KATEGORIEN.md), wie die Übersicht des Buchs Dateiformate.
+
+[[kategorie]]
+kennung = "dokumente"
+name = "Dokumente und Büro"
+symbol = "fa-file-lines"
+synonyme = ["Dokumente", "Büro", "Office", "Documents"]
+unter = [
+  { kennung = "textverarbeitung", name = "Textverarbeitung", synonyme = ["Word processing"] },
+  { kennung = "text_auszeichnung", name = "Text und Auszeichnung", synonyme = ["Text", "Markup", "Auszeichnung"] },
+  { kennung = "tabellen", name = "Tabellenkalkulation", synonyme = ["Spreadsheet", "Tabellen"] },
+  { kennung = "praesentation", name = "Präsentation", synonyme = ["Presentation"] },
+  { kennung = "pdf_druck", name = "PDF und Druck", synonyme = ["PDF", "Seitenbeschreibung und Druck", "Druck", "PostScript"] },
+  { kennung = "ebooks", name = "E-Books", synonyme = ["E-Book", "Ebook"] },
+]
+
+[[kategorie]]
+kennung = "medien"
+name = "Bild, Ton und Modelle"
+symbol = "fa-photo-film"
+synonyme = ["Medien", "Media", "Multimedia"]
+unter = [
+  { kennung = "bild", name = "Bild", synonyme = ["Image", "Bilder", "Grafik", "Graphics"] },
+  { kennung = "audio", name = "Audio", synonyme = ["Ton", "Sound", "Musik"] },
+  { kennung = "video", name = "Video", synonyme = ["Film", "Movie"] },
+  { kennung = "schriften", name = "Schriften", synonyme = ["Font", "Fonts", "Schrift"] },
+  { kennung = "modelle", name = "3D und CAD", synonyme = ["3D", "CAD", "Modelle"] },
+  { kennung = "geodaten", name = "Geodaten und Karten", synonyme = ["Geodaten", "Karten", "GIS", "Maps"] },
+]
+
+[[kategorie]]
+kennung = "daten_software"
+name = "Daten und Software"
+symbol = "fa-database"
+synonyme = ["Daten", "Software", "Data"]
+unter = [
+  { kennung = "archive", name = "Archive und Kompression", synonyme = ["Archiv", "Kompression", "Archive", "Compression"] },
+  { kennung = "datenbanken", name = "Datenbanken", synonyme = ["Database", "Databases"] },
+  { kennung = "programme", name = "Programme und Code", synonyme = ["Programmierung", "Ausführbare Dateien", "Executable", "Code"] },
+  { kennung = "system", name = "System und Einstellungen", synonyme = ["System", "Einstellungen", "Erweiterungen", "Datenträger und Abbilder", "Disk images"] },
+  { kennung = "web", name = "Web", synonyme = ["Internet", "E-Mail"] },
+  { kennung = "sicherheit", name = "Sicherheit und Schlüssel", synonyme = ["Sicherheit", "Schlüssel", "Zertifikate", "Security"] },
+]

@@ -1,0 +1,86 @@
+# Grundgerüst der Kategorien für Dokumentation (HELF-541, docs/KATEGORIEN.md). Darunter wächst der Katalog aus Rubriken
+# und Brotkrumen der Bücher.
+
+[[kategorie]]
+kennung = "sprachen"
+name = "Programmiersprachen"
+symbol = "fa-code"
+synonyme = ["Programming languages", "Sprache", "Language"]
+unter = [
+  { kennung = "php", name = "PHP", synonyme = ["php.net", "Zend"] },
+  { kennung = "javascript", name = "JavaScript", synonyme = ["JS", "ECMAScript", "Node", "Node.js", "TypeScript"] },
+  { kennung = "python", name = "Python" },
+  { kennung = "weitere_sprachen", name = "Weitere Sprachen", synonyme = ["Java", "C", "C++", "Rust", "Go", "Ruby"] },
+]
+
+[[kategorie]]
+kennung = "web"
+name = "Web"
+symbol = "fa-globe"
+synonyme = ["Webentwicklung", "Web development", "Frontend", "HTML", "CSS", "HTTP"]
+unter = [
+  { kennung = "html_css", name = "HTML und CSS", synonyme = ["HTML", "CSS", "Responsive Web Design", "Responsives Webdesign"] },
+  { kennung = "browser", name = "Browser und DOM", synonyme = ["DOM", "Web APIs"] },
+  { kennung = "server_web", name = "Webserver", synonyme = ["Apache", "Nginx", "Caddy"] },
+]
+
+[[kategorie]]
+kennung = "daten"
+name = "Daten und Datenbanken"
+symbol = "fa-database"
+synonyme = ["Datenbank", "Database", "Databases", "SQL", "Datenformate"]
+unter = [
+  { kennung = "datenbanken", name = "Datenbanken", synonyme = ["SQL", "MySQL", "PostgreSQL", "SQLite", "Solr", "MongoDB"] },
+  { kennung = "formate", name = "Formate", synonyme = ["JSON", "XML", "YAML", "CSV"] },
+]
+
+[[kategorie]]
+kennung = "systeme"
+name = "Systeme und Server"
+symbol = "fa-server"
+synonyme = ["Betriebssystem", "Operating systems", "Server", "Linux", "Administration", "DevOps"]
+unter = [
+  { kennung = "linux", name = "Linux", synonyme = ["Unix", "Shell", "Bash"] },
+  { kennung = "prozesse", name = "Prozesse und Dienste", synonyme = ["Process Control", "Prozesssteuerung", "Dienste"] },
+  { kennung = "netzwerk", name = "Netzwerk", synonyme = ["Network", "Networking", "Sockets"] },
+  { kennung = "container", name = "Container", synonyme = ["Docker", "Kubernetes"] },
+]
+
+[[kategorie]]
+kennung = "grundlagen"
+name = "Algorithmen und Grundlagen"
+symbol = "fa-diagram-project"
+synonyme = ["Algorithmen", "Algorithms", "Datenstrukturen", "Data structures", "Grundlagen"]
+unter = [
+  { kennung = "algorithmen", name = "Algorithmen", synonyme = ["Algorithms", "Rosetta Code", "Project Euler", "Aufgaben"] },
+  { kennung = "datenstrukturen", name = "Datenstrukturen", synonyme = ["Data structures"] },
+  { kennung = "interview", name = "Vorbereitung auf Interviews", synonyme = ["Coding interview", "Programmierinterviews"] },
+]
+
+[[kategorie]]
+kennung = "medien"
+name = "Grafik und Medien"
+symbol = "fa-image"
+synonyme = ["Grafik", "Graphics", "Bild", "Image", "Multimedia"]
+unter = [
+  { kennung = "bilder", name = "Bilder", synonyme = ["Image", "ImageMagick", "GD", "Bildverarbeitung"] },
+  { kennung = "ton_video", name = "Ton und Video", synonyme = ["Audio", "Video"] },
+]
+
+[[kategorie]]
+kennung = "sicherheit"
+name = "Sicherheit"
+symbol = "fa-shield-halved"
+synonyme = ["Security", "Kryptographie", "Cryptography", "Verschlüsselung"]
+
+[[kategorie]]
+kennung = "text"
+name = "Text und Sprache"
+symbol = "fa-language"
+synonyme = ["Internationalization", "Internationalisierung", "i18n", "Strings", "Zeichenketten", "Unicode"]
+
+[[kategorie]]
+kennung = "werkzeuge"
+name = "Werkzeuge"
+symbol = "fa-screwdriver-wrench"
+synonyme = ["Tools", "Werkzeug", "Editor", "Git", "Versionsverwaltung"]

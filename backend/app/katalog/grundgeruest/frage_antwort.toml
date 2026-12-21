@@ -1,0 +1,49 @@
+# Grundgerüst der Kategorien für Frage und Antwort (HELF-541, docs/KATEGORIEN.md). Die Schlagwörter der Fragen ordnen
+# sich darunter; häufige Schlagwörter werden zu Unterkategorien.
+
+[[kategorie]]
+kennung = "bearbeiten"
+name = "Text bearbeiten"
+symbol = "fa-pen"
+synonyme = ["Editing", "Bearbeiten", "cut-copy-paste", "indentation", "Einrücken", "Formatierung", "formatting"]
+unter = [
+  { kennung = "suchen_ersetzen", name = "Suchen und Ersetzen", synonyme = ["search", "substitute", "regular-expression", "regex", "Regulärer Ausdruck"] },
+  { kennung = "bewegen", name = "Bewegen im Text", synonyme = ["cursor-movement", "cursor-motions", "motions", "navigation"] },
+  { kennung = "modi", name = "Modi", synonyme = ["normal-mode", "insert-mode", "visual-mode", "command-line", "ex-mode"] },
+  { kennung = "ergaenzen", name = "Ergänzen", synonyme = ["autocompletion", "completion", "Autovervollständigung"] },
+]
+
+[[kategorie]]
+kennung = "einrichten"
+name = "Einrichten"
+symbol = "fa-sliders"
+synonyme = ["Konfiguration", "Configuration", "Settings", "Einstellungen", "vimrc", "init.vim", "init.lua"]
+unter = [
+  { kennung = "tasten", name = "Tastenbelegung", synonyme = ["key-bindings", "keybindings", "mappings", "Tastenkürzel", "shortcuts"] },
+  { kennung = "aussehen", name = "Aussehen", synonyme = ["colorscheme", "syntax-highlighting", "statusline", "fonts", "Farben"] },
+  { kennung = "erweiterungen", name = "Erweiterungen", synonyme = ["plugins", "plugin", "plugin-system", "Plugins", "packages"] },
+]
+
+[[kategorie]]
+kennung = "programmieren"
+name = "Programmieren"
+symbol = "fa-code"
+synonyme = ["Programming", "Skripte", "Scripting", "vimscript", "lua", "functions", "autocmd", "Funktionen"]
+
+[[kategorie]]
+kennung = "fenster"
+name = "Fenster und Puffer"
+symbol = "fa-table-columns"
+synonyme = ["buffers", "vim-windows", "tabs", "tab-pages", "Puffer", "Fenster", "Windows"]
+
+[[kategorie]]
+kennung = "umgebung"
+name = "Umgebung und Systeme"
+symbol = "fa-desktop"
+synonyme = ["terminal", "microsoft-windows", "macos", "linux", "gvim", "neovim", "System", "Installation", "clipboard"]
+
+[[kategorie]]
+kennung = "dateien"
+name = "Dateien"
+symbol = "fa-file"
+synonyme = ["files", "filetype", "file-formats", "encoding", "Dateitypen", "save", "Speichern"]

@@ -1,0 +1,123 @@
+# Grundgerüst der Kategorien für Nachschlagewerke (HELF-541, docs/KATEGORIEN.md). Oberkategorien und erste
+# Unterkategorien; darunter wächst der Katalog aus dem, was die Bücher mitbringen. Synonyme führen Schreibweisen und
+# Sprachen zusammen (gefaltet verglichen: Groß und Klein, Umlaute, Bindestriche gleich).
+
+[[kategorie]]
+kennung = "natur"
+name = "Natur"
+symbol = "fa-leaf"
+synonyme = ["Nature", "Lebewesen", "Organismen"]
+unter = [
+  { kennung = "tiere", name = "Tiere", synonyme = ["Tier", "Animals", "Animal", "Fauna", "Zoologie", "Zoology"] },
+  { kennung = "pflanzen", name = "Pflanzen", synonyme = ["Pflanze", "Plants", "Flora", "Botanik", "Botany"] },
+  { kennung = "pilze", name = "Pilze", synonyme = ["Pilz", "Fungi", "Mykologie"] },
+  { kennung = "lebensraeume", name = "Lebensräume", synonyme = ["Ökologie", "Ecology", "Ökosystem", "Habitat"] },
+]
+
+[[kategorie]]
+kennung = "wissenschaft"
+name = "Naturwissenschaft"
+symbol = "fa-flask"
+synonyme = ["Naturwissenschaften", "Science", "Natural sciences", "Wissenschaft"]
+unter = [
+  { kennung = "physik", name = "Physik", synonyme = ["Physics"] },
+  { kennung = "chemie", name = "Chemie", synonyme = ["Chemistry", "Chemische Verbindung", "Chemisches Element"] },
+  { kennung = "biologie", name = "Biologie", synonyme = ["Biology", "Genetik", "Genetics", "Zellbiologie"] },
+  { kennung = "astronomie", name = "Astronomie", synonyme = ["Astronomy", "Raumfahrt", "Spaceflight", "Weltraum"] },
+  { kennung = "geowissenschaften", name = "Geowissenschaften", synonyme = ["Earth sciences", "Geologie", "Geology", "Meteorologie", "Klima", "Climate", "Klimawandel", "Climate change"] },
+  { kennung = "mathematik", name = "Mathematik", synonyme = ["Mathematics", "Math"] },
+]
+
+[[kategorie]]
+kennung = "medizin"
+name = "Medizin und Gesundheit"
+symbol = "fa-heart-pulse"
+synonyme = ["Medizin", "Medicine", "Gesundheit", "Health"]
+unter = [
+  { kennung = "krankheiten", name = "Krankheiten", synonyme = ["Krankheit", "Diseases", "Disease", "Erkrankung"] },
+  { kennung = "anatomie", name = "Anatomie", synonyme = ["Anatomy", "Körper"] },
+  { kennung = "arzneimittel", name = "Arzneimittel", synonyme = ["Arzneistoff", "Medikament", "Drugs", "Pharmakologie", "Pharmacology"] },
+  { kennung = "ernaehrung", name = "Ernährung", synonyme = ["Nutrition", "Diät"] },
+]
+
+[[kategorie]]
+kennung = "technik"
+name = "Technik"
+symbol = "fa-gears"
+synonyme = ["Technology", "Technik", "Ingenieurwissenschaft", "Engineering"]
+unter = [
+  { kennung = "informatik", name = "Informatik", synonyme = ["Computer science", "Software", "Computer", "Programmierung"] },
+  { kennung = "verkehr", name = "Verkehr", synonyme = ["Transport", "Fahrzeug", "Vehicles", "Luftfahrt", "Schifffahrt", "Eisenbahn"] },
+  { kennung = "energie", name = "Energie", synonyme = ["Energy", "Energietechnik"] },
+  { kennung = "bauwesen", name = "Bauwesen", synonyme = ["Bauwerk", "Construction", "Buildings"] },
+]
+
+[[kategorie]]
+kennung = "geographie"
+name = "Geographie"
+symbol = "fa-earth-europe"
+synonyme = ["Geografie", "Geography", "Erdkunde"]
+unter = [
+  { kennung = "staaten", name = "Staaten", synonyme = ["Staat", "Countries", "Country", "Land"] },
+  { kennung = "orte", name = "Orte", synonyme = ["Ort", "Stadt", "Städte", "Cities", "City", "Gemeinde", "Places"] },
+  { kennung = "gewaesser", name = "Gewässer", synonyme = ["Fluss", "Flüsse", "See", "Rivers", "Lakes", "Meer"] },
+  { kennung = "gebirge", name = "Gebirge", synonyme = ["Berg", "Berge", "Mountains"] },
+  { kennung = "reisen", name = "Reisen", synonyme = ["Travel", "Reiseziel", "Tourismus", "Tourism"] },
+]
+
+[[kategorie]]
+kennung = "geschichte"
+name = "Geschichte"
+symbol = "fa-landmark"
+synonyme = ["History", "Historie"]
+unter = [
+  { kennung = "altertum", name = "Altertum", synonyme = ["Antike", "Ancient history", "Ur- und Frühgeschichte", "Prehistory"] },
+  { kennung = "mittelalter", name = "Mittelalter", synonyme = ["Middle Ages", "Medieval"] },
+  { kennung = "neuzeit", name = "Neuzeit", synonyme = ["Frühe Neuzeit", "Early modern period", "Modern history"] },
+  { kennung = "zeitgeschichte", name = "Zeitgeschichte", synonyme = ["Contemporary history", "Weltkrieg", "World War"] },
+]
+
+[[kategorie]]
+kennung = "gesellschaft"
+name = "Gesellschaft"
+symbol = "fa-people-group"
+synonyme = ["Society", "Sozialwissenschaft", "Social sciences"]
+unter = [
+  { kennung = "politik", name = "Politik", synonyme = ["Politics", "Partei", "Regierung"] },
+  { kennung = "recht", name = "Recht", synonyme = ["Law", "Gesetz", "Rechtswissenschaft"] },
+  { kennung = "wirtschaft", name = "Wirtschaft", synonyme = ["Economy", "Economics", "Unternehmen", "Companies"] },
+  { kennung = "religion", name = "Religion", synonyme = ["Religionen", "Glaube", "Mythologie", "Mythology"] },
+  { kennung = "bildung", name = "Bildung", synonyme = ["Education", "Schule", "Hochschule", "Universität"] },
+  { kennung = "sprache", name = "Sprache", synonyme = ["Sprachen", "Language", "Languages", "Linguistik", "Linguistics"] },
+  { kennung = "philosophie", name = "Philosophie", synonyme = ["Philosophy"] },
+]
+
+[[kategorie]]
+kennung = "kultur"
+name = "Kultur"
+symbol = "fa-masks-theater"
+synonyme = ["Culture", "Kunst und Kultur", "Arts"]
+unter = [
+  { kennung = "kunst", name = "Kunst", synonyme = ["Art", "Malerei", "Painting", "Bildhauerei"] },
+  { kennung = "musik", name = "Musik", synonyme = ["Music", "Musiker", "Musician"] },
+  { kennung = "literatur", name = "Literatur", synonyme = ["Literature", "Buch", "Books", "Schriftsteller"] },
+  { kennung = "film", name = "Film", synonyme = ["Filme", "Film", "Films", "Movies", "Fernsehen", "Television", "Fernsehserie"] },
+  { kennung = "architektur", name = "Architektur", synonyme = ["Architecture"] },
+]
+
+[[kategorie]]
+kennung = "freizeit"
+name = "Sport und Freizeit"
+symbol = "fa-futbol"
+synonyme = ["Freizeit", "Leisure"]
+unter = [
+  { kennung = "sport", name = "Sport", synonyme = ["Sports", "Sportart"] },
+  { kennung = "spiele", name = "Spiele", synonyme = ["Spiel", "Games", "Computerspiel", "Video games"] },
+  { kennung = "essen", name = "Essen und Trinken", synonyme = ["Kochen", "Küche", "Rezept", "Rezepte", "Food", "Cooking", "Cuisine", "Getränk"] },
+]
+
+[[kategorie]]
+kennung = "personen"
+name = "Personen"
+symbol = "fa-user"
+synonyme = ["Person", "People", "Biografie", "Biographie", "Biography", "Mann", "Frau"]

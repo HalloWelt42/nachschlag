@@ -1,0 +1,31 @@
+# Grundgerüst der Kategorien für Lernen und Üben (HELF-541, docs/KATEGORIEN.md).
+
+[[kategorie]]
+kennung = "naturwissenschaft"
+name = "Naturwissenschaft und Mathematik"
+symbol = "fa-flask"
+synonyme = ["Mathematik", "Physik", "Chemie", "Biologie", "Science", "Mathematics"]
+
+[[kategorie]]
+kennung = "informatik"
+name = "Informatik"
+symbol = "fa-code"
+synonyme = ["Programmierung", "Computer", "Computer science", "Programming"]
+
+[[kategorie]]
+kennung = "sprachen"
+name = "Sprachen"
+symbol = "fa-language"
+synonyme = ["Sprache", "Languages", "Deutsch", "Englisch", "Fremdsprachen"]
+
+[[kategorie]]
+kennung = "geistes"
+name = "Geistes- und Sozialwissenschaften"
+symbol = "fa-book"
+synonyme = ["Geschichte", "Philosophie", "Recht", "Wirtschaft", "Pädagogik", "Humanities"]
+
+[[kategorie]]
+kennung = "alltag"
+name = "Alltag und Praxis"
+symbol = "fa-house"
+synonyme = ["Kochen", "Garten", "Handwerk", "Hobby", "Freizeit", "Sport"]

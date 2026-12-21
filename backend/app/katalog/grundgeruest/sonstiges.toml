@@ -1,0 +1,7 @@
+# Grundgerüst der Kategorien für Sonstiges (HELF-541, docs/KATEGORIEN.md): nur eine Oberkategorie; darunter ordnet sich,
+# was die Bücher mitbringen.
+
+[[kategorie]]
+kennung = "allgemein"
+name = "Allgemein"
+symbol = "fa-shapes"

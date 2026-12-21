@@ -1,0 +1,65 @@
+# Kategorien je Art (HELF-541)
+
+Die Seite Kategorien ordnet die Artikel aller Bücher einer Art in einem gemeinsamen Katalog mit Ober- und
+Unterkategorien. Ein Artikel kann in mehreren Kategorien stehen. Der Katalog entsteht von selbst und läuft weiter, wenn
+neue Bücher oder Fassungen kommen. Entschieden im Chat am 21.12.2026:
+
+- geordnet werden Artikel, gemeinsam je Art (Nachschlagewerk, Dokumentation, Frage und Antwort, Anleitung ...)
+- Herkunft: zuerst, was die Bücher mitbringen; die lokale KI ordnet nur, was danach übrig bleibt
+- Toleranzen: Schreibweisen zusammenführen, unsichere Zuordnungen als Vorschlag markieren, robust bei Abbruch und
+  ZIM-Wechsel, fehlende Angaben auffangen
+
+## Begriffe
+
+- **Katalog**: je Art ein Baum aus Kategorien. Das Grundgerüst (Oberkategorien und erste Unterkategorien) steht je Art in
+  einer Datei (`backend/app/katalog/grundgeruest/<art>.toml`), mit Namen, Symbol und Synonymen (Deutsch und Englisch).
+- **Etikett**: was ein Buch an einer Seite mitbringt, mit seiner Herkunft: Kategorie (Wikipedia-Abzug, Klexikon),
+  Schlagwort (Frage und Antwort), Rubrik oder Brotkrume (Dokumentation), Geräteast (Anleitungen), Pfad.
+- **Zuordnung**: Seite eines Buchs in einer Kategorie des Katalogs, mit Herkunft und Sicherheit (0 bis 1).
+
+## Wie eine Seite in den Katalog kommt
+
+Die Arbeit hängt an den Etiketten, nicht an den Artikeln: Millionen Seiten teilen sich wenige Tausend Etiketten.
+
+1. **Etiketten lesen** aus dem eigenen Index der Fassung (er kennt Rubrik, Schlagwörter, Geräteast und je Seite einen
+   Abdruck ihres Inhalts) und aus der Kategoriendatei (Wikipedia). Neu gelesen wird nur, was sich seit der vorigen
+   Fassung geändert hat (Abdruck); der Rest wird übernommen.
+2. **Schreibweisen zusammenführen**: jedes Etikett wird gefaltet (Groß und Klein, Umlaute wie ihr Grundlaut, Bindestrich
+   und Unterstrich wie Leerzeichen, Fassungsnummern ab: `java-8` wie `java`, einfache Mehrzahl). Gleich gefaltete
+   Etiketten sind ein Etikett.
+3. **Etikett auf Kategorie**: zuerst über Namen und Synonyme des Grundgerüsts (sicher, 1,0). Bei Wikipedia über den Baum
+   der Kategorien nach oben, bis eine zugeordnete Kategorie kommt (Sicherheit sinkt je Stufe). Was dann noch fehlt und
+   häufig ist, legt die lokale KI einer Kategorie zu oder schlägt eine neue Unterkategorie vor (mit Sicherheit).
+4. **Seiten ohne Etikett** (fehlende Angaben): Titel und Einleitung gehen in kleinen Stapeln an die lokale KI. Sie wählt
+   aus dem Katalog der Art, sonst landet die Seite in "Ohne Einordnung".
+5. **Schwelle**: Zuordnungen unter der eingestellten Sicherheit (Einstellung, Vorgabe 0,7) stehen nur als Vorschlag da.
+   Bestätigen oder Verwerfen gilt für das Buch über alle Fassungen (Buchname ohne Datum, Pfad).
+
+## Ablage
+
+- `katalog/<art>.sqlite` (je Art): Kategorien (Baum, Herkunft Grundgerüst, KI oder Nutzer), Etiketten mit Faltung und
+  Zuordnung, Zuordnungen je Seite (Buch, Fassung, Pfad, Kategorie, Herkunft, Sicherheit), Entscheidungen des Nutzers je
+  Buch, Fortschritt je Fassung und Stufe.
+- Die Zuordnungen gehören zur Fassung und werden beim Wechsel aus der vorigen übernommen, soweit der Abdruck gleich ist.
+  Entscheidungen des Nutzers und KI-Zuordnungen von Etiketten gehören zum Buch bzw. zur Art und bleiben.
+
+## Job
+
+"Kategorien ordnen" (Jobliste, Art `kategorien`): läuft je Fassung in Stücken, merkt den Stand nach jedem Stück und setzt
+nach Abbruch oder Neustart dort fort. Startet von selbst, wenn eine Fassung fertig indiziert ist. Die KI-Stufen laufen
+über die Leitstelle mit eigener Vorgabe (Dienst `kategorien`), nachrangig, und lassen sich in den Einstellungen
+ausschalten.
+
+## Seite
+
+`/kategorien/<art>/<kategorie>`: oben die Arten als Wahl, darunter die Oberkategorien als Karten mit ihren
+Unterkategorien und Zahlen; eine Kategorie zeigt ihre Unterkategorien und die Artikel aus allen Büchern, mit Filter je
+Buch. Vorschläge tragen ein Zeichen und lassen sich bestätigen oder verwerfen. "Ohne Einordnung" zeigt, was noch fehlt.
+
+## Stufen
+
+1. Grundgerüst je Art, Etiketten aus dem eigenen Index (Rubrik, Schlagwörter, Geräteast), Faltung, Zuordnung über Namen
+   und Synonyme, Ablage, Job mit Fortsetzen, Seite.
+2. Wikipedia und Klexikon über den Kategorienbaum.
+3. Lokale KI für offene Etiketten und Seiten ohne Etikett, Schwelle, Vorschläge bestätigen.
+4. Fassungswechsel: Übernahme nach Abdruck, Entscheidungen bleiben.

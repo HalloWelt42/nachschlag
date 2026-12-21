@@ -1,0 +1,71 @@
+# Grundgerüst der Kategorien für Anleitungen (HELF-541, docs/KATEGORIEN.md). Darunter wächst der Katalog aus dem
+# Geräteast der Bücher (Gerät, Kategorie, Startseite).
+
+[[kategorie]]
+kennung = "computer"
+name = "Computer"
+symbol = "fa-laptop"
+synonyme = ["PC", "Computer", "Mac", "Rechner"]
+unter = [
+  { kennung = "laptops", name = "Laptops", synonyme = ["PC Laptop", "Laptop", "Notebook", "Dell Laptop", "HP Laptop", "Lenovo Laptop", "MacBook", "Mac Laptop"] },
+  { kennung = "desktop", name = "Desktop", synonyme = ["PC Desktop", "Desktop PC", "iMac", "Mac Desktop"] },
+  { kennung = "zubehoer", name = "Zubehör", synonyme = ["Computer Hardware", "Peripherie", "Tastatur", "Maus", "Monitor"] },
+]
+
+[[kategorie]]
+kennung = "telefone"
+name = "Telefone"
+symbol = "fa-mobile-screen"
+synonyme = ["Phone", "Phones", "Telefon", "Handy", "Smartphone"]
+unter = [
+  { kennung = "android_telefone", name = "Android", synonyme = ["Android Phone", "Samsung Phone", "Google Phone"] },
+  { kennung = "iphone", name = "iPhone", synonyme = ["Apple Phone"] },
+]
+
+[[kategorie]]
+kennung = "tablets"
+name = "Tablets"
+symbol = "fa-tablet-screen-button"
+synonyme = ["Tablet", "Android Tablet", "iPad"]
+
+[[kategorie]]
+kennung = "unterhaltung"
+name = "Unterhaltung"
+symbol = "fa-gamepad"
+synonyme = ["Game Console", "Spielkonsole", "Konsole", "Audio", "Kopfhörer", "Headphones", "Lautsprecher", "TV", "Fernseher", "Media Player"]
+
+[[kategorie]]
+kennung = "kameras"
+name = "Kameras"
+symbol = "fa-camera"
+synonyme = ["Camera", "Kamera", "Digitalkamera"]
+
+[[kategorie]]
+kennung = "haushalt"
+name = "Haushalt"
+symbol = "fa-house"
+synonyme = ["Appliance", "Household", "Haushaltsgerät", "Küche", "Kitchen", "Garten", "Garden"]
+
+[[kategorie]]
+kennung = "fahrzeuge"
+name = "Fahrzeuge"
+symbol = "fa-car"
+synonyme = ["Vehicle", "Car", "Auto", "Fahrrad", "Bike", "Motorrad"]
+
+[[kategorie]]
+kennung = "elektronik"
+name = "Elektronik"
+symbol = "fa-microchip"
+synonyme = ["Electronics", "Elektronik", "Bauteile", "Wearable", "Uhr", "Watch"]
+
+[[kategorie]]
+kennung = "kleidung"
+name = "Kleidung und Ausrüstung"
+symbol = "fa-shirt"
+synonyme = ["Apparel", "Kleidung", "Schuhe", "Outdoor", "Ausrüstung", "Gear"]
+
+[[kategorie]]
+kennung = "werkzeug"
+name = "Werkzeug und Technik"
+symbol = "fa-screwdriver-wrench"
+synonyme = ["Tools", "Werkzeug", "Technique", "Techniken", "Löten", "Soldering"]

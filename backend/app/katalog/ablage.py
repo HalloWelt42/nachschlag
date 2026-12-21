@@ -1,0 +1,86 @@
+"""Ablage des Katalogs (HELF-541, docs/KATEGORIEN.md): eine SQLite-Datei je Art im Ordner `katalog` neben den eigenen
+Indizes.
+
+- `kategorie`: der Baum. Kennung des Grundgerüsts (etwa `natur`, `tiere`) oder, für gewachsene, `b:` mit dem gefalteten
+  Etikett; `ober` leer für Oberkategorien; Herkunft `grundgeruest`, `buch` (aus Etiketten gewachsen), `ki` oder `nutzer`.
+- `synonym`: gefaltete Namen und Synonyme, die auf eine Kategorie zeigen (Grundgerüst und gewachsene).
+- `seite`: jede eingeordnete Seite einer Fassung mit Titel und Abdruck (aus dem eigenen Index).
+- `zuordnung`: Seite in Kategorie, mit Sicherheit (0 bis 1), Herkunft und dem Etikett, das sie trägt.
+- `entscheidung`: Bestätigt oder verworfen vom Nutzer, je Buch (Name ohne Datum) und Pfad: gilt über alle Fassungen.
+- `stand`: je Fassung, wie weit die Einordnung ist (Nummer der letzten Seite, fertig), damit ein Abbruch dort fortsetzt.
+
+Alle Schreibzugriffe laufen über eine Verbindung je Datei (`Katalogablage.datei`); Lesen öffnet eigene."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
+from pathlib import Path
+
+from ..modell.buch import Art
+
+FASSUNG = 1
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS angaben (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kategorie (kennung TEXT PRIMARY KEY, ober TEXT NOT NULL, name TEXT NOT NULL, symbol TEXT NOT NULL,
+                                      herkunft TEXT NOT NULL, rang INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS kategorie_ober ON kategorie (ober, rang);
+CREATE TABLE IF NOT EXISTS synonym (gefaltet TEXT PRIMARY KEY, kategorie TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS seite (buch TEXT NOT NULL, pfad TEXT NOT NULL, titel TEXT NOT NULL, abdruck TEXT NOT NULL,
+                                  PRIMARY KEY (buch, pfad)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS zuordnung (kategorie TEXT NOT NULL, buch TEXT NOT NULL, pfad TEXT NOT NULL, sicherheit REAL NOT NULL,
+                                      herkunft TEXT NOT NULL, etikett TEXT NOT NULL,
+                                      PRIMARY KEY (kategorie, buch, pfad)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS zuordnung_seite ON zuordnung (buch, pfad);
+CREATE TABLE IF NOT EXISTS entscheidung (buchname TEXT NOT NULL, pfad TEXT NOT NULL, kategorie TEXT NOT NULL, urteil TEXT NOT NULL,
+                                         zeit TEXT NOT NULL, PRIMARY KEY (buchname, pfad, kategorie)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS stand (buch TEXT PRIMARY KEY, buchname TEXT NOT NULL, index_stand TEXT NOT NULL, ab INTEGER NOT NULL,
+                                  fertig INTEGER NOT NULL, seiten INTEGER NOT NULL);
+"""
+
+
+class Katalogablage:
+    def __init__(self, ordner: Callable[[], str]) -> None:
+        self._ordner = ordner
+
+    def pfad(self, art: Art) -> Path | None:
+        """Die Datei der Art; None ohne Ordner der eigenen Indizes."""
+        ordner = self._ordner()
+        return Path(ordner) / "katalog" / f"{art}.sqlite" if ordner else None
+
+    @contextmanager
+    def datei(self, art: Art) -> Iterator[sqlite3.Connection]:
+        """Verbindung zum Schreiben: legt Ordner und Tabellen an, wenn nötig."""
+        pfad = self.pfad(art)
+        if pfad is None:
+            raise FileNotFoundError("Kein Ordner für die eigenen Indizes eingestellt")
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(pfad, timeout=30)) as v:
+            v.execute("PRAGMA journal_mode=WAL")
+            v.executescript(SCHEMA)
+            v.row_factory = sqlite3.Row
+            yield v
+
+    @contextmanager
+    def lesen(self, art: Art) -> Iterator[sqlite3.Connection | None]:
+        """Verbindung nur zum Lesen; None, wenn es die Datei noch nicht gibt."""
+        pfad = self.pfad(art)
+        if pfad is None or not pfad.exists():
+            yield None
+            return
+        with closing(sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=30)) as v:
+            v.row_factory = sqlite3.Row
+            yield v
+
+    def fassung_entfernen(self, art: Art, buch: str) -> None:
+        """Eine Fassung geht (gelöscht oder ersetzt): ihre Seiten, Zuordnungen und ihr Stand gehen mit. Entscheidungen
+        des Nutzers bleiben, sie gelten für das Buch."""
+        pfad = self.pfad(art)
+        if pfad is None or not pfad.exists():
+            return
+        with self.datei(art) as v:
+            for tabelle in ("seite", "zuordnung", "stand"):
+                v.execute(f"DELETE FROM {tabelle} WHERE buch=?", (buch,))  # noqa: S608 - feste Namen
+            v.commit()

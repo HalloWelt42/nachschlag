@@ -1,0 +1,19 @@
+# Grundgerüst der Kategorien für Webseiten (HELF-541, docs/KATEGORIEN.md).
+
+[[kategorie]]
+kennung = "artikel"
+name = "Artikel"
+symbol = "fa-newspaper"
+synonyme = ["Blog", "Beiträge", "News", "Nachrichten", "Posts"]
+
+[[kategorie]]
+kennung = "anleitungen"
+name = "Anleitungen"
+symbol = "fa-list-check"
+synonyme = ["Tutorials", "How-to", "Howto", "Guides"]
+
+[[kategorie]]
+kennung = "referenz"
+name = "Referenz"
+symbol = "fa-book"
+synonyme = ["Reference", "Dokumentation", "Docs"]
