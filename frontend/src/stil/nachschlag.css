@@ -130,10 +130,22 @@
   margin-left: calc(var(--a5) + var(--frei) + var(--spalte-inhalt) + var(--luecke-artikel)); margin-right: calc(var(--a5) + var(--frei)); }
 .inhalt-stufe:has(> .artikel-kopf.mit-spalten:is([data-art="frage_antwort"], [data-art="dokumentation"])) > .fundband {
   margin-left: calc(var(--a5) + var(--spalte-inhalt) + var(--luecke-artikel)); margin-right: var(--a5); }
-.lesen > .inhalt { grid-column: inhalt; grid-row: 1 / span 2; position: sticky; top: var(--a4); align-self: start; max-height: calc(100dvh - 260px); overflow-y: auto; }
-.lesen > .artikel { grid-column: text; grid-row: 1; }
+/* Am Rechner rollt nur die Mitte (Nutzer 21.12.2026: der Rollbalken stand ganz rechts neben der Randspalte); Inhalt und
+   Randspalte stehen und rollen, wenn sie länger sind, in sich. Die Höhe kommt vom Rollfeld, nie vom Fenster: sonst stoßen
+   die Spalten am Ende ans Raster und werden mitgeschoben. Schmaler (Randspalte unter dem Text, Telefon, Fokus) rollt wie
+   bisher die ganze Fläche, siehe die Regeln für artikelseite und .nur-blatt. */
+.rollfeld:has(> .lesen) { container: lesefeld / size; overflow: hidden; }
+.rollfeld > .lesen { height: 100%; grid-template-rows: minmax(0, 1fr); padding-bottom: 0; }
+.lesen > .mitte { grid-column: text; grid-row: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--a7); scrollbar-gutter: stable;
+                  margin-right: calc(-1 * var(--a4)); padding-right: var(--a4); }
+.lesen > .inhalt { grid-column: inhalt; grid-row: 1; align-self: start; max-height: calc(100% - var(--a4)); overflow-y: auto; }
 .lesen > .rand { grid-column: rand; grid-row: 1; }
-.lesen > .blatt-titel { grid-column: text; }
+/* Fokus und Telefon: die ganze Fläche rollt (am Telefon der Inhalt der Schale, das Rollfeld wächst mit; dort darf es
+   darum kein Größen-Container sein) */
+.nur-blatt .rollfeld:has(> .lesen) { overflow-y: auto; }
+[data-rahmen="app"] .rollfeld:has(> .lesen) { container-type: normal; overflow: visible; }
+:is(.nur-blatt, [data-rahmen="app"]) .rollfeld > .lesen { height: auto; }
+:is(.nur-blatt, [data-rahmen="app"]) .lesen > .mitte { overflow: visible; padding: 0; margin: 0; }
 /* Frage und Antwort und Handbücher in voller Breite (WIKI-38, Nutzer 01.11.2026: "hier sollte volle breite genutzt
    werden, vor allem wegen den code und der aufteilung"): Code und Steckbrief brauchen den Platz; Enzyklopädien bleiben
    bei der Lesebreite */
@@ -223,8 +235,8 @@
                        inset 3px 0 0 var(--petrol); padding: 4px 6px 4px 10px; margin-left: -10px; border-radius: 0; }
 
 /* Randspalte (HELF-537, Entwurf 02 Lesesaal): Blöcke mit Etikett in Versalien, ohne Kasten; haftet beim Rollen */
-.rand { position: sticky; top: var(--a4); align-self: start; display: flex; flex-direction: column; gap: var(--a6); font-size: var(--klein); line-height: 1.5;
-        font-family: var(--schrift); max-height: calc(100dvh - 200px); overflow-y: auto; scrollbar-width: thin; }
+.rand { align-self: start; display: flex; flex-direction: column; gap: var(--a6); font-size: var(--klein); line-height: 1.5;
+        font-family: var(--schrift); max-height: calc(100% - var(--a4)); overflow-y: auto; scrollbar-width: thin; }
 .rand-block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--a2); }
 .rand-titel { margin: 0; font-family: var(--schrift); font-size: var(--marke); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
 .rand-titel .zahl { margin-left: .4em; font-family: var(--schrift-zahl); }
@@ -246,7 +258,12 @@
 /* schmaler: die Randspalte unter den Text, ohne Haften; noch schmaler fällt der Inhalt weg */
 @container artikelseite (max-width: 72rem) {
   .inhalt-stufe:has(> .artikel-kopf) { --spalte-rand: 0px; }
-  .lesen > .rand { grid-column: text; grid-row: 2; position: static; max-height: none; overflow: visible; margin-top: var(--a6);
+  /* die ganze Fläche rollt; der Inhalt haftet links, die Randspalte steht unter dem Text */
+  .rollfeld:has(> .lesen) { overflow-y: auto; }
+  .rollfeld > .lesen { height: auto; grid-template-rows: auto auto; padding-bottom: var(--a7); }
+  .lesen > .mitte { overflow: visible; padding: 0; margin: 0; }
+  .lesen > .inhalt { grid-row: 1 / span 2; position: sticky; top: var(--a4); max-height: calc(100cqh - 2 * var(--a4)); }
+  .lesen > .rand { grid-column: text; grid-row: 2; max-height: none; overflow: visible; margin-top: var(--a6);
                    display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--a5); }
   .werkzeuge .knopf .wort { display: none; }       /* schmaler: Werkzeuge nur als Symbole, Namen im Hinweis */
 }
@@ -500,6 +517,8 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 ::highlight(schnellsuche) { background-color: color-mix(in srgb, var(--markierung) 70%, transparent); color: inherit; }
 ::highlight(schnellsuche-jetzt) { background-color: var(--akzent-flaeche); color: var(--auf-akzent); }
 .schnellsuche { display: flex; flex-direction: column; gap: var(--a1); margin-bottom: var(--a5); }
+/* im Inhalt haftet sie oben, auch wenn die Liste darunter rollt (Nutzer 21.12.2026: "das muss sticky bleiben") */
+.inhalt > .schnellsuche { position: sticky; top: 0; z-index: 2; background: var(--hg); padding-bottom: var(--a3); margin-bottom: var(--a2); }
 .schnellsuche .feld { display: flex; align-items: center; gap: var(--a2); padding: 0 var(--a2); border-radius: var(--r2); background: var(--mulde, var(--flaeche-2)); }
 .schnellsuche .feld i { color: var(--text-3); font-size: .9em; }
 .schnellsuche input { flex: 1; min-width: 0; border: 0; background: none; padding: 7px 0; font: inherit; color: var(--text); outline: none; }

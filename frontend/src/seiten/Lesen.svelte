@@ -1163,7 +1163,7 @@
     <iframe class="original" title="Originalseite: {artikel.titel}" bind:this={rahmen} allow="fullscreen; clipboard-write"
             sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>
   {:else}
-    <div class="rollfeld" style="padding: 0" bind:this={rollfeld}>
+    <div class="rollfeld" style="padding: 0">
       <div class="lesen" class:ohne-inhalt={!inhalt.length && !artikel.nachbarn.length} class:mit-rand={mitRand} data-art={buch?.art} style:zoom={zoom}>
         {#if !nurBlatt}
           <nav class="inhalt" aria-label="Inhalt">
@@ -1193,6 +1193,8 @@
             {/if}
           </nav>
         {/if}
+        <!-- die Mitte rollt am Rechner allein (Nutzer 21.12.2026), Inhalt und Randspalte stehen; schmaler rollt alles -->
+        <div class="mitte" bind:this={rollfeld}>
         {#if nurBlatt}<h1 class="blatt-titel" class:code-titel={artikel.titelart === "code"}>{artikel.titel}</h1>{/if}
         <article class="artikel" bind:this={artikelEl}>
           <!-- vom Baustein gesäubert: nur erlaubte Elemente und Attribute, Verweise auf Wege der App; die Infobox steht
@@ -1211,6 +1213,7 @@
           {/if}
 
         </article>
+        </div>
         {#if mitRand}
           <!-- Randspalte (HELF-537, Entwurf 02 Lesesaal): Notizen, Recherche und Über diesen Artikel; schmaler unter dem Text -->
           <aside class="rand" aria-label="Zum Artikel">
