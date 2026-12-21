@@ -210,7 +210,7 @@ class Grossbilder(Begleiter):
         if s is None or not s.an():
             return 0
         stand = await self.stand()
-        if stand is None or stand.zustand in ("voll", "aus", "angehalten") or stand.offen.get("2", 0) >= OFFEN_STECKBRIEFE:
+        if stand is None or stand.zustand in ("voll", "ablage", "aus", "angehalten") or stand.offen.get("2", 0) >= OFFEN_STECKBRIEFE:
             return 0
         neu = 0
         for buch in await s.buecher():

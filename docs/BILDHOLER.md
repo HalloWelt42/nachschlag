@@ -8,9 +8,16 @@ große Bild aus der Bildquelle des Wikis (Wikimedia Commons oder das Wiki selbst
 - **Eigenes Programm, eigener Container:** `backend/bildholer/`, gestartet mit `python -m bildholer` aus demselben
   Abbild wie Nachschlag (`compose.pi.yml`, Dienst `bildholer`, Container `nachschlag-bildholer`). Kein Port nach außen;
   Nachschlag spricht mit ihm im eigenen Netz der Container (`http://bildholer:8000`).
-- **Ablage:** `./bilder` im Ordner der App, im Bildholer beschreibbar, in Nachschlag nur lesend (`/bilder`). Feste Pfade
-  `<Wiki>/<zwei Zeichen>/<Dateiname>` und daneben `<Dateiname>.json` mit Urheber, Lizenz, Breite und Herkunft
-  (`bildholer/ablage.py`). Nachschlag fragt den Bildholer nie, ob ein Bild da ist; es sieht nach.
+- **Ablage:** wo sie liegt, steht in der `.env` der App (HELF-546): `BILDER_WURZEL` wird eingehängt (Vorgabe `./bilder`
+  im Ordner der App), `BILDER_PFAD` ist der Ordner darin. Auf dem Pi liegt sie auf dem NAS (`BILDER_WURZEL=/mnt/nas-apps`,
+  `BILDER_PFAD=nachschlag/bilder`), weil die ganze Wikipedia Hunderte GB bis einige TB an Bildern hat. Im Bildholer
+  beschreibbar, in Nachschlag nur lesend. Feste Pfade `<Wiki>/<zwei Zeichen>/<Dateiname>` und daneben
+  `<Dateiname>.json` mit Urheber, Lizenz, Breite und Herkunft (`bildholer/ablage.py`). Nachschlag fragt den Bildholer
+  nie, ob ein Bild da ist; es sieht nach.
+- **NAS getrennt:** eingehängt wird der Einhängepunkt selbst, so starten beide Container auch ohne NAS. Der Bildholer legt
+  seine Ablage nie selbst an (sonst landeten die Bilder still auf der SSD darunter), sieht jede Minute nach und steht
+  bis dahin auf "Ablage fehlt" mit dem Grund; ist sie wieder da, geht es von selbst weiter. Nachschlag zeigt so lange
+  die Vorschaubilder aus den Büchern.
 - **Warteschlange, Zähler, zuletzt geschickte Regeln:** `./bildholer/bildholer.sqlite`.
 
 ## Ablauf

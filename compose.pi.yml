@@ -25,6 +25,8 @@ services:
       NACHSCHLAG_EINRICHTUNGSCODE_ORT: ${EINRICHTUNGSCODE_ORT:-daten/einrichtungscode im Ordner der App}
       # der Bildholer dieser Datei (unten), im eigenen Netz der Container
       NACHSCHLAG_BILDHOLER_ADRESSE: http://bildholer:8000
+      # die Ablage der großen Bilder folgt den Ordnern unten (fest, in den Einstellungen nur zu sehen)
+      NACHSCHLAG_FEST_BILDER_ORDNER: /bildwurzel/${BILDER_PFAD:-.}
     volumes:
       - ./daten:/app/daten
       # Sicherungen der Datenbank nach der Regel des Appkerns: wöchentlich von der App, vor dem Neustart vom Ausrollen
@@ -37,13 +39,16 @@ services:
       # eigene Indizes der Bücher (WIKI-17): der Index-Dienst lädt sie hoch, Nachschlag tauscht sie aus;
       # selbst erzeugt und darum in der Sicherung, anders als die Bücher
       - ./eigenindex:/eigenindex
-      # große Bilder des Bildholers (WIKI-80): Nachschlag liest nur
-      - ./bilder:/bilder:ro
+      # große Bilder des Bildholers (WIKI-80): Nachschlag liest nur. Wo sie liegen, steht in der .env (HELF-546):
+      # BILDER_WURZEL wird eingehängt (Vorgabe ./bilder), BILDER_PFAD ist der Ordner darin. Auf dem NAS etwa
+      # BILDER_WURZEL=/mnt/nas-apps und BILDER_PFAD=nachschlag/bilder: eingehängt wird der Einhängepunkt selbst (rslave),
+      # so startet Nachschlag auch bei getrenntem NAS und zeigt dann die Vorschaubilder der Bücher
+      - ${BILDER_WURZEL:-./bilder}:/bildwurzel:ro,rslave
       # Ortszeit des Servers (sonst UTC)
       - /etc/localtime:/etc/localtime:ro
 
   # Bildholer (WIKI-80): eigenes Programm im eigenen Container, aus demselben Abbild. Holt große Bilder aus der Bildquelle
-  # der Wikis in ./bilder; Nachschlag spricht mit ihm nur im eigenen Netz der Container (kein Port nach außen) und
+  # der Wikis in seine Ablage (BILDER_WURZEL, siehe oben); Nachschlag spricht mit ihm nur im eigenen Netz der Container (kein Port nach außen) und
   # schickt ihm seine Regeln aus den Einstellungen. Warteschlange und Zähler in ./bildholer.
   bildholer:
     image: nachschlag:aktuell
@@ -57,10 +62,11 @@ services:
       - "8000"
     environment:
       BILDHOLER_DATEN: /daten
-      BILDHOLER_ABLAGE: /bilder
+      BILDHOLER_ABLAGE: /bildwurzel/${BILDER_PFAD:-.}
     volumes:
       - ./bildholer:/daten
-      - ./bilder:/bilder
+      # wie bei nachschlag, hier beschreibbar; ist die Ablage nicht da (NAS getrennt), hält der Bildholer mit Grund an
+      - ${BILDER_WURZEL:-./bilder}:/bildwurzel:rslave
       - /etc/localtime:/etc/localtime:ro
 
   vorne:

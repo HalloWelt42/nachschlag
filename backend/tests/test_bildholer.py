@@ -63,6 +63,7 @@ def umgebung(tmp_path: Path):
     async def schlafen(s: float) -> None:
         geschlafen.append(s)
 
+    (tmp_path / "bilder").mkdir()
     arbeiter = Arbeiter(schlange, Bildquelle(httpx.AsyncClient(transport=httpx.MockTransport(quelle))), tmp_path / "bilder",
                         schlafen=schlafen, uhr=lambda: datetime(2026, 11, 8, 14, 0))
     return schlange, arbeiter, quelle, geschlafen, tmp_path / "bilder"
@@ -159,3 +160,20 @@ async def test_abgelehnter_absender_haelt_an_bis_neue_regeln(umgebung):
     schlange.regeln_setzen(Regeln(absender="Bildholer/1.0 (Kontakt: https://example.org)"))
     arbeiter.regeln_geaendert()
     assert await arbeiter.runde() and schlange.offen() == {}
+
+
+async def test_ablage_weg_haelt_mit_grund_an_und_geht_von_selbst_weiter(umgebung, monkeypatch):
+    """HELF-546: die Ablage liegt auf dem NAS. Ist es getrennt, legt der Bildholer nichts an (sonst landeten die Bilder
+    still auf dem Datenträger darunter), hält mit Grund an und läuft weiter, sobald es wieder da ist."""
+    from bildholer import arbeiter as arbeiter_modul
+    schlange, arbeiter, _quelle, _g, bilder = umgebung
+    monkeypatch.setattr(arbeiter_modul, "ABLAGE_PRUEFEN_S", 0.0)
+    schlange.vormerken(QUELLE, ["Neu_offen.jpg"], 0)
+    bilder.rename(bilder.with_name("bilder-weg"))                    # NAS getrennt: der Ordner ist nicht da
+    assert not await arbeiter.runde()
+    s = arbeiter.stand()
+    assert s.zustand == "ablage" and "nicht erreichbar" in s.grund
+    assert not bilder.exists() and schlange.offen() == {"0": 1}       # nichts angelegt, das Bild bleibt vorgemerkt
+    bilder.with_name("bilder-weg").rename(bilder)                    # wieder da
+    assert await arbeiter.runde()
+    assert ablage.da(bilder, QUELLE, "Neu_offen.jpg") and arbeiter.stand().zustand == "wartet"

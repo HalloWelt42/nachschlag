@@ -25,6 +25,8 @@ logger = logging.getLogger("bildholer")
 RUHE_S = 20.0
 LANGSAMER_HOECHSTENS_S = 600.0
 ERHOLUNG_S = 3600.0
+#: so oft sieht der Bildholer nach, ob seine Ablage (etwa auf dem NAS) da ist und sich beschreiben lässt
+ABLAGE_PRUEFEN_S = 60.0
 
 
 def in_der_nacht(r: Regeln, stunde: int) -> bool:
@@ -43,6 +45,18 @@ class Arbeiter:
         self._grund = ""
         self._abgelehnt = False             # angehalten, weil die Quelle den Absender ablehnte
         self._wecker = asyncio.Event()
+        self._ablage_grund = ""             # warum die Ablage nicht geht (HELF-546); leer: sie geht
+        self._ablage_am = -ABLAGE_PRUEFEN_S  # wann zuletzt nachgesehen (monotonic)
+
+    async def _ablage_pruefen(self, jetzt: bool = False) -> str:
+        """Ob die Ablage geht, höchstens alle `ABLAGE_PRUEFEN_S` nachgesehen (in einem Faden: ein getrenntes NAS kann
+        beim Nachsehen hängen). Kommt sie wieder, geht es von selbst weiter."""
+        if jetzt or time.monotonic() - self._ablage_am >= ABLAGE_PRUEFEN_S:
+            self._ablage_grund = await asyncio.to_thread(ablage.pruefen, self._ordner)
+            self._ablage_am = time.monotonic()
+            if self._ablage_grund:
+                logger.warning("Bildholer wartet auf die Ablage: %s", self._ablage_grund)
+        return self._ablage_grund
 
     def regeln_geaendert(self) -> None:
         """Neue Regeln (etwa ein Absender mit Kontakt): nach einer Ablehnung gleich wieder versuchen."""
@@ -73,6 +87,8 @@ class Arbeiter:
             return "aus", "in den Einstellungen ausgeschaltet"
         if self._s.angehalten():
             return "angehalten", self._grund or "von Hand angehalten"
+        if self._ablage_grund:
+            return "ablage", self._ablage_grund
         if z["belegt"] >= r.platz_gb * 1e9:
             return "voll", f"Platzgrenze von {r.platz_gb:g} GB erreicht"
         if r.wann == "nachts" and not in_der_nacht(r, self._uhr().hour):
@@ -109,6 +125,7 @@ class Arbeiter:
 
     async def runde(self) -> bool:
         """Ein Stapel aus der Schlange; False, wenn es nichts zu tun gab."""
+        await self._ablage_pruefen()
         r = self._s.regeln()
         if self._hindernis(r)[0]:
             return False
@@ -130,10 +147,15 @@ class Arbeiter:
                 except (httpx.HTTPStatusError, ValueError) as f:
                     self._s.fehlt(quelle, name, str(f))
                     continue
-                ablage.ablegen(self._ordner, inhalt, ablage.Angaben(
-                    quelle=quelle, name=name, breite=datei.breite, hoehe=datei.hoehe, original=datei.original,
-                    bytes=len(inhalt), mime=datei.mime, urheber=datei.urheber, lizenz=datei.lizenz,
-                    lizenz_url=datei.lizenz_url, seite_url=datei.seite_url, am=self._uhr().astimezone().isoformat(timespec="seconds")))
+                try:
+                    await asyncio.to_thread(ablage.ablegen, self._ordner, inhalt, ablage.Angaben(
+                        quelle=quelle, name=name, breite=datei.breite, hoehe=datei.hoehe, original=datei.original,
+                        bytes=len(inhalt), mime=datei.mime, urheber=datei.urheber, lizenz=datei.lizenz,
+                        lizenz_url=datei.lizenz_url, seite_url=datei.seite_url, am=self._uhr().astimezone().isoformat(timespec="seconds")))
+                except OSError as f:               # Ablage weg (NAS getrennt): das Bild bleibt vorgemerkt, warten bis sie wieder geht
+                    if not await self._ablage_pruefen(jetzt=True):      # da, aber das Schreiben scheitert (etwa voll)
+                        self._ablage_grund = f"Bild nicht abgelegt: {f.strerror or f}"
+                    return True
                 self._s.geholt(quelle, name, datei.breite, datei.original, len(inhalt))
                 await self._schlafen(self._abstand(r))
         except Gedrosselt as g:

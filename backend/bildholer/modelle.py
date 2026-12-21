@@ -45,7 +45,7 @@ class Bildzeile(BaseModel):
 
 
 class Stand(BaseModel):
-    zustand: Literal["laeuft", "wartet", "ruht", "angehalten", "voll", "aus"]
+    zustand: Literal["laeuft", "wartet", "ruht", "angehalten", "voll", "ablage", "aus"]
     grund: str = Field("", description="warum er gerade nichts holt")
     abstand_s: float
     geladen: int

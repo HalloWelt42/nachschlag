@@ -183,7 +183,7 @@ export const rueckverweiseHolen = (buch: string, pfad: string) =>
 // --- Bildholer (WIKI-80): Stand, anhalten, fortsetzen ---
 export interface Bildzeile { quelle: string; name: string; breite: number; original: number; am: string }
 export interface Bildholerstand {
-  zustand: "laeuft" | "wartet" | "ruht" | "angehalten" | "voll" | "aus"; grund: string; abstand_s: number; geladen: number;
+  zustand: "laeuft" | "wartet" | "ruht" | "angehalten" | "voll" | "ablage" | "aus"; grund: string; abstand_s: number; geladen: number;
   heute: number; belegt_bytes: number; platz_bytes: number; fehlgeschlagen: number; offen: Record<string, number>; zuletzt: Bildzeile[];
 }
 export const bildholerStand = () => hole<Bildholerstand>("/bilder/stand");

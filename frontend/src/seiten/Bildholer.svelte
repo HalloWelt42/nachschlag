@@ -13,6 +13,7 @@
     ruht: { text: "ruht", symbol: "fa-moon", art: "" },
     angehalten: { text: "angehalten", symbol: "fa-circle-pause", art: "warn" },
     voll: { text: "Platz voll", symbol: "fa-hard-drive", art: "warn" },
+    ablage: { text: "Ablage fehlt", symbol: "fa-plug-circle-xmark", art: "warn" },
     aus: { text: "aus", symbol: "fa-power-off", art: "" },
   };
   const STUFEN = [{ k: "0", name: "Gerade geöffnet" }, { k: "1", name: "Gelesen, gemerkt, in Themen" }];

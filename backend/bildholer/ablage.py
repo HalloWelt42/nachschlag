@@ -60,6 +60,21 @@ def lesen(ablage: Path, quelle: str, name: str) -> tuple[Path, Angaben] | None:
         return None
 
 
+def pruefen(ablage: Path) -> str:
+    """Leer, wenn die Ablage da ist und sich beschreiben lässt; sonst der Grund. Die Ablage liegt etwa auf einem NAS
+    (HELF-546): ist es getrennt, fehlt der Ordner oder das Schreiben scheitert. Angelegt wird sie hier nie, sonst landeten
+    die Bilder bei getrenntem NAS still auf dem Datenträger darunter."""
+    try:
+        if not ablage.is_dir():
+            return f"Ablage {ablage} nicht erreichbar (Laufwerk getrennt oder Ordner fehlt)"
+        probe = ablage / ".probe"
+        probe.write_bytes(b"")
+        probe.unlink()
+        return ""
+    except OSError as f:
+        return f"Ablage {ablage} nicht beschreibbar: {f.strerror or f}"
+
+
 def _schreiben(ziel: Path, daten: bytes) -> None:
     teil = ziel.with_name(ziel.name + ".teil")
     teil.write_bytes(daten)
