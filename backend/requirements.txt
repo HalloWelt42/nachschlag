@@ -1,4 +1,4 @@
-appkern[web] @ https://github.com/HalloWelt42/appkern/archive/65d9fa37bf8cf3e14f0e5105c0cab7777bac908d.tar.gz
+appkern[web] @ https://github.com/HalloWelt42/appkern/archive/961d41a732fda02962326efdeb4099f564099608.tar.gz
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 pytest>=8

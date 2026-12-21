@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Große Bildansicht (Entwurf mockups/medien.html): das Bild, Pfeile und Tasten zum Blättern, darunter der Streifen der
-  // übrigen Bilder, rechts die Angaben (Artikel, Abschnitt, Größe, Datei) mit "Im Artikel zeigen" und Thema. Escape
-  // schließt. Die Bücher bringen meist nur Vorschaubilder mit; die Ansicht zeigt das ehrlich bei der Größe.
+  // Große Bildansicht (Entwurf 02 Lesesaal, HELF-537): oben Zähler und Schließen, das Bild mit Pfeilen daneben,
+  // darunter eine ruhige Zeile mit Titel und Angaben (Artikel, Abschnitt, Urheber, Lizenz, Größe, Datei) samt "Im Artikel
+  // zeigen" und Thema, ganz unten der Streifen der übrigen Bilder; keine Seitenspalte. Escape schließt. Die Bücher bringen meist nur Vorschaubilder mit; die Ansicht zeigt das ehrlich bei der Größe.
   // Telefon (WIKI-27, WIKI-69): nur das Bild über den ganzen Schirm, Angaben und Streifen hinter dem Knopf Info;
   // Wischen blättert. Vergrößern überall (Zoombild): zwei Finger, Doppeltippen, Mausrad; vergrößert verschiebt der
   // Finger das Bild statt zu blättern. Hat der Bildholer das große Bild schon geholt (WIKI-80), zeigt die Ansicht es mit
@@ -80,44 +80,41 @@
 <svelte:window onkeydowncapture={taste} />
 {#if m}
   <div class="leuchtkasten" class:mit-angaben={angaben} role="dialog" aria-modal="true" aria-label="Bild: {m.unterschrift || m.datei}">
-    <div class="buehne-b">
-      <div class="oben">
-        <button class="rund" title="Schließen (Escape)" onclick={onzu}><i class="fa-solid fa-xmark"></i></button>
-        <span class="zaehler">{index + 1} von {medien.length} Bildern{titel ? ` ${titel}` : ""}</span>
-        <button class="rund lk-info" class:aktiv={angaben} title="Angaben zum Bild" aria-label="Angaben zum Bild" aria-pressed={angaben}
-                onclick={() => (angaben = !angaben)}><i class="fa-solid fa-circle-info"></i></button>
-      </div>
-      <div class="bild-b" onpointerdown={wischBeginn} onpointerup={wischEnde} role="presentation">
-        {#if medien.length > 1}<button class="pfeil l" title="Voriges (Pfeil links)" onclick={() => gehe(index - 1)}><i class="fa-solid fa-chevron-left"></i></button>{/if}
-        <Zoombild src={gross ? grossAdresse(m.bild) : m.bild} alt={m.unterschrift} bind:vergroessert />
-        {#if medien.length > 1}<button class="pfeil r" title="Nächstes (Pfeil rechts)" onclick={() => gehe(index + 1)}><i class="fa-solid fa-chevron-right"></i></button>{/if}
-      </div>
-      {#if medien.length > 1}
-        <div class="streifen" bind:this={streifen}>
-          {#each medien as x, i (x.bild + i)}
-            {#if !fehlen[x.bild]}
-              <button class:an={i === index} title={x.unterschrift || x.datei} onclick={() => gehe(i)}>
-                <img src={x.bild} alt="" loading="lazy" onerror={() => (fehlen = { ...fehlen, [x.bild]: true })} /></button>
-            {/if}
-          {/each}
-        </div>
-      {/if}
+    <div class="oben">
+      <span class="zaehler">{index + 1} von {medien.length} Bildern{titel ? ` ${titel}` : ""}</span>
+      <button class="rund lk-info" class:aktiv={angaben} title="Angaben zum Bild" aria-label="Angaben zum Bild" aria-pressed={angaben}
+              onclick={() => (angaben = !angaben)}><i class="fa-solid fa-circle-info"></i></button>
+      <button class="rund" title="Schließen (Escape)" aria-label="Schließen" onclick={onzu}><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <aside class="angaben">
-      <b class="titel">{m.unterschrift || m.datei}</b>
-      <dl>
-        <dt>Artikel</dt><dd>{m.artikel}{m.abschnitt ? `, Abschnitt ${m.abschnitt}` : ""}</dd>
+    <div class="bild-b" onpointerdown={wischBeginn} onpointerup={wischEnde} role="presentation">
+      {#if medien.length > 1}<button class="rund pfeil" title="Voriges (Pfeil links)" aria-label="Voriges Bild" onclick={() => gehe(index - 1)}><i class="fa-solid fa-chevron-left"></i></button>{/if}
+      <Zoombild src={gross ? grossAdresse(m.bild) : m.bild} alt={m.unterschrift} bind:vergroessert />
+      {#if medien.length > 1}<button class="rund pfeil" title="Nächstes (Pfeil rechts)" aria-label="Nächstes Bild" onclick={() => gehe(index + 1)}><i class="fa-solid fa-chevron-right"></i></button>{/if}
+    </div>
+    <div class="angaben">
+      <p class="lk-text">
+        <b class="titel">{m.unterschrift || m.datei}</b>
+        <span>{m.artikel}{m.abschnitt ? `, ${m.abschnitt}` : ""}</span>
         {#if gross}
-          <dt>Größe</dt><dd>{zahl(gross.breite)} x {zahl(gross.hoehe)} Pixel, groß aus der Bildquelle (Original {zahl(gross.original)} Pixel breit)</dd>
-          {#if gross.urheber}<dt>Urheber</dt><dd>{gross.urheber}</dd>{/if}
-          {#if gross.lizenz}<dt>Lizenz</dt><dd>{#if gross.lizenz_url}<a href={gross.lizenz_url} target="_blank" rel="noopener noreferrer">{gross.lizenz}</a>{:else}{gross.lizenz}{/if}</dd>{/if}
-        {:else if m.breite}<dt>Größe</dt><dd>{m.breite} x {m.hoehe} Pixel, wie in der Quelle</dd>{/if}
-        <dt>Datei</dt><dd class="datei">{m.datei}</dd>
-      </dl>
+          {#if gross.urheber || gross.lizenz}<span>{gross.urheber}{gross.urheber && gross.lizenz ? ", " : ""}{#if gross.lizenz_url}<a href={gross.lizenz_url} target="_blank" rel="noopener noreferrer">{gross.lizenz}</a>{:else}{gross.lizenz}{/if}</span>{/if}
+          <span title="Groß aus der Bildquelle">{zahl(gross.breite)} x {zahl(gross.hoehe)} Pixel (Original {zahl(gross.original)} breit)</span>
+        {:else if m.breite}<span title="Wie in der Quelle">{m.breite} x {m.hoehe} Pixel</span>{/if}
+        <span class="datei">{m.datei}</span>
+      </p>
       <div class="angaben-knoepfe">
-        <button class="knopf" onclick={imArtikel}><i class="fa-solid fa-book-open"></i>Im Artikel zeigen</button>
+        <button class="knopf still" onclick={imArtikel}><i class="fa-solid fa-book-open"></i>Im Artikel zeigen</button>
         {#if buch}<ThemaWahl artikel={{ buch: m.buch, pfad: m.pfad, titel: m.artikel, bild: m.bild }} buchName={buch.name} />{/if}
       </div>
-    </aside>
+    </div>
+    {#if medien.length > 1}
+      <div class="streifen" bind:this={streifen}>
+        {#each medien as x, i (x.bild + i)}
+          {#if !fehlen[x.bild]}
+            <button class:an={i === index} title={x.unterschrift || x.datei} onclick={() => gehe(i)}>
+              <img src={x.bild} alt="" loading="lazy" onerror={() => (fehlen = { ...fehlen, [x.bild]: true })} /></button>
+          {/if}
+        {/each}
+      </div>
+    {/if}
   </div>
 {/if}

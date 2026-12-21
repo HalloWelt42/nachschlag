@@ -89,7 +89,7 @@ async def test_satz_fuer_satz_mit_ton_sprache_und_stimme():
     await s.pruefen()
     zeilen = await alle(s, "Der Rotfuchs jagt. Er frisst Mäuse!\n\nNeuer Absatz.", "de")
     assert [z["art"] for z in zeilen] == ["plan", "satz", "satz", "satz", "ende"]
-    assert zeilen[0] == {"art": "plan", "saetze": 3, "zeichen": 47}             # vorab, für den Puffer (WIKI-104)
+    assert zeilen[0] == {"art": "plan", "saetze": 3, "ab": 0, "springbar": True, "tempo": True, "zeichen": 47}   # WIKI-104
     assert [z["text"] for z in zeilen[1:4]] == ["Der Rotfuchs jagt.", "Er frisst Mäuse!", "Neuer Absatz."]
     assert [z["nr"] for z in zeilen[1:4]] == [0, 1, 2]
     assert dauer_ms(base64.b64decode(zeilen[1]["ton"])) == 250 and zeilen[-1]["dauer_ms"] == 750
@@ -97,6 +97,16 @@ async def test_satz_fuer_satz_mit_ton_sprache_und_stimme():
     assert (methode, weg, ls.dienstname) == ("POST", "/v1/audio/speech", "klangwerk-sprechen")
     assert optionen["json"] == {"input": "Der Rotfuchs jagt.", "response_format": "wav", "voice": "serena", "language": "german"}
     assert await s.katalog() == ["aiden", "serena"]
+
+
+async def test_ab_einem_satz_im_tempo_mit_nummern_des_ganzen_texts():
+    """Leiste wie in Klartext (HELF-537): Satz vor und zurück liest ab einem Satz, das Tempo geht an den Sprechdienst."""
+    ls = Leitstelle()
+    s = Sprechdienst(lambda: ls, lambda: "klangwerk-sprechen", lambda: "serena")
+    zeilen = [json.loads(z) async for z in s.zeilen("Eins ist da. Zwei ist da. Drei ist da.", "de", ab=1, tempo=1.2)]
+    assert zeilen[0]["saetze"] == 3 and zeilen[0]["ab"] == 1
+    assert [(z["nr"], z["text"]) for z in zeilen if z["art"] == "satz"] == [(1, "Zwei ist da."), (2, "Drei ist da.")]
+    assert zeilen[-1]["saetze"] == 2 and ls.aufrufe[0][2]["json"]["speed"] == 1.2
 
 
 async def test_englischer_text_ohne_stimme_nimmt_die_vorgabe():

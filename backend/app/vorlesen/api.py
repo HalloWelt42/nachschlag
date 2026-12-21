@@ -25,6 +25,8 @@ class Vorlesestand(BaseModel):
 class Vorlesetext(BaseModel):
     text: str = Field(min_length=1)
     sprache: str = Field("de", max_length=10, description="Sprache des Texts als Kennzeichen wie im HTML (de, en)")
+    ab: int = Field(0, ge=0, description="Ab diesem Satz des Texts lesen (Leiste: Satz vor und zurück, HELF-537)")
+    tempo: float = Field(1.0, ge=0.5, le=2.0, description="Sprechtempo, 1 normal")
 
 
 def router(geruest: Geruest, sprechdienst: Sprechdienst) -> APIRouter:
@@ -41,7 +43,7 @@ def router(geruest: Geruest, sprechdienst: Sprechdienst) -> APIRouter:
 
     @r.post("/vorlesen", response_class=StreamingResponse)
     async def vorlesen(e: Vorlesetext) -> StreamingResponse:
-        zeilen = sprechdienst.zeilen(e.text, e.sprache)
+        zeilen = sprechdienst.zeilen(e.text, e.sprache, ab=e.ab, tempo=e.tempo)
         try:
             erste = await anext(zeilen)
         except StopAsyncIteration:

@@ -113,21 +113,24 @@ class Sprechdienst:
         self._katalog = (self._uhr(), dienst, stimmen)
         return stimmen
 
-    async def _sprechen(self, ls: Leitstelle, text: str, sprache: str, arbeit: str, referenz: Referenz | None) -> bytes:
+    async def _sprechen(self, ls: Leitstelle, text: str, sprache: str, arbeit: str, referenz: Referenz | None,
+                        tempo: float = 1.0) -> bytes:
         if referenz is not None:
-            return await self._klonen(ls, text, sprache, arbeit, referenz)
+            return await self._klonen(ls, text, sprache, arbeit, referenz, tempo)
         marke = LAUFENDE_ARBEIT.set(arbeit)
         try:
             stimme = self._stimme()
             antwort = await ls.dienst(self._dienst()).anfrage(
                 "POST", "/v1/audio/speech", titel="Vorlesen", prioritaet=self._prioritaet,
                 json={"input": text, "response_format": "wav", **({"voice": stimme} if stimme else {}),
+                      **({"speed": tempo} if tempo != 1.0 else {}),
                       **({"language": SPRACHEN[sprache]} if sprache in SPRACHEN else {})})
         finally:
             LAUFENDE_ARBEIT.reset(marke)
         return antwort.content
 
-    async def _klonen(self, ls: Leitstelle, text: str, sprache: str, arbeit: str, referenz: Referenz) -> bytes:
+    async def _klonen(self, ls: Leitstelle, text: str, sprache: str, arbeit: str, referenz: Referenz,
+                      tempo: float = 1.0) -> bytes:
         """Ein Stück Text mit einer eigenen Stimme als WAV; die Probe geht mit, die Datei liegt bei der Instanz, die
         gesprochen hat."""
         marke = LAUFENDE_ARBEIT.set(arbeit)
@@ -137,17 +140,19 @@ class Sprechdienst:
                 antwort = await dienst.json(
                     "POST", "/tts/clone", titel="Vorlesen", prioritaet=self._prioritaet,
                     data={"text": text, "ref_text": referenz.text, "language": SPRACHEN.get(sprache, "german"),
-                          "modus": modus(referenz, sprache)},
+                          "modus": modus(referenz, sprache), **({"speed": str(tempo)} if tempo != 1.0 else {})},
                     files={"ref_audio": ("referenz.wav", referenz.ton, "audio/wav")})
                 return (await dienst.anfrage("GET", f"/tts/audio/{antwort['filename']}", titel="Vorlesen")).content
         finally:
             LAUFENDE_ARBEIT.reset(marke)
 
-    async def zeilen(self, text: str, sprache: str) -> AsyncIterator[bytes]:
+    async def zeilen(self, text: str, sprache: str, *, ab: int = 0, tempo: float = 1.0) -> AsyncIterator[bytes]:
         """Die Zeilen des Stroms für `text`. Scheitert es vor dem ersten Satz: `NichtBereit`; danach eine Zeile
         `fehler`. Mit dem ersten Satz kommt vorab der Plan (Zahl der Sätze und Zeichen), damit der Vorleser seinen
         Puffer nach der Länge des Rests bemisst (WIKI-104). Bis zu VORAUS Sätze sind zugleich in Arbeit; bricht der
-        Leser ab, werden die bestellten zurückgenommen und keine weiteren bestellt."""
+        Leser ab, werden die bestellten zurückgenommen und keine weiteren bestellt. `ab`: erst ab diesem Satz des ganzen
+        Texts (die Nummern bleiben die des ganzen Texts), `tempo`: Sprechtempo; der Plan sagt, dass beides geht
+        (`springbar`, `tempo`), damit die Leiste Satz vor und zurück und das Tempo anbietet (HELF-537)."""
         ls = self._leitstelle()
         referenz = None
         if eigene := self._eigene_id():
@@ -160,16 +165,18 @@ class Sprechdienst:
             except VerbundFehler as f:
                 raise NichtBereit(f"Die Vertonung mit den eigenen Stimmen antwortet nicht: {f.meldung}") from f
         arbeit = f"vorlesen-{uuid.uuid4().hex[:12]}"
-        teile = [s for satz in saetze(text) for s in stuecke(satz.text) if hat_worte(s)]
+        alle = [s for satz in saetze(text) for s in stuecke(satz.text) if hat_worte(s)]
+        ab = min(ab, max(len(alle) - 1, 0))
+        teile = alle[ab:]
         bestellt: dict[int, asyncio.Task[bytes]] = {}
 
         def bestellen(i: int) -> None:
             if i < len(teile) and i not in bestellt:
-                aufgabe = asyncio.create_task(self._sprechen(ls, teile[i], sprache, arbeit, referenz))
+                aufgabe = asyncio.create_task(self._sprechen(ls, teile[i], sprache, arbeit, referenz, tempo))
                 aufgabe.add_done_callback(lambda a: a.cancelled() or a.exception())   # abgeholt, auch zurückgenommen
                 bestellt[i] = aufgabe
 
-        nr, gesamt = 0, 0
+        nr, gesamt = ab, 0
         try:
             for i in range(VORAUS):
                 bestellen(i)
@@ -177,13 +184,14 @@ class Sprechdienst:
                 try:
                     wav = await bestellt.pop(i)
                 except LeitstellenFehler as f:
-                    if not nr:
+                    if nr == ab:
                         raise NichtBereit(f"Vorlesen gerade nicht möglich: {f}", 403 if f.status in (401, 403) else 503) from f
                     yield zeile({"art": "fehler", "meldung": f"Vorlesen brach ab: {f}"})
                     return
                 bestellen(i + VORAUS)
                 if i == 0:
-                    yield zeile({"art": "plan", "saetze": len(teile), "zeichen": sum(len(t) for t in teile)})
+                    yield zeile({"art": "plan", "saetze": len(alle), "ab": ab, "springbar": True, "tempo": True,
+                                 "zeichen": sum(len(t) for t in teile)})
                 ms = dauer_ms(wav)
                 yield zeile({"art": "satz", "nr": nr, "text": stueck, "dauer_ms": ms,
                              "ton": base64.b64encode(wav).decode("ascii")})
@@ -192,4 +200,4 @@ class Sprechdienst:
         finally:
             for aufgabe in bestellt.values():
                 aufgabe.cancel()
-        yield zeile({"art": "ende", "saetze": nr, "dauer_ms": gesamt})
+        yield zeile({"art": "ende", "saetze": nr - ab, "dauer_ms": gesamt})
