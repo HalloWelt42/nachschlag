@@ -13,6 +13,8 @@
   import { ordnen } from "../lib/buendel";
   import type { Buch } from "../lib/typen";
   import { lesen } from "../lib/ziele";
+  import { bilderLabel, buchlabelsLaden } from "../lib/buchlabels.svelte";
+  import { onMount } from "svelte";
   import Ladebalken from "./Ladebalken.svelte";
   import Sprachmarke from "./Sprachmarke.svelte";
   import Buchzeichen from "./Buchzeichen.svelte";
@@ -37,7 +39,8 @@
   let arbeitet = $state("");
   let loeschen = $state("");                         // Kennung des Buchs, dessen Löschen gerade gefragt wird
   let gemeldet = $state("");
-  let gewaehlt = $state("");                         // Kennung des Buchs, dessen Angaben daneben stehen
+  let gewaehlt = $state("");
+  onMount(() => void buchlabelsLaden());                         // Kennung des Buchs, dessen Angaben daneben stehen
   const gewaehltesBuch = $derived(bibliothek.buecher.find((b) => b.kennung === gewaehlt));
 
   interface Merkmal { name: string; symbol: string; an: boolean; hinweis: string }
@@ -49,6 +52,7 @@
       { name: "Volltext", symbol: "fa-magnifying-glass", an: b.faehigkeiten.volltext, hinweis: b.faehigkeiten.volltext ? "durchsuchbar im Wortlaut" : "kein Volltextindex" },
       { name: "Titel", symbol: "fa-heading", an: b.faehigkeiten.titelindex, hinweis: b.faehigkeiten.titelindex ? "Vorschläge beim Tippen" : "kein Titelindex" },
       { name: "Bilder", symbol: "fa-image", an: b.faehigkeiten.bilder, hinweis: b.faehigkeiten.bilder ? "Bilder im Buch" : "ohne Bilder" },
+      ...((g) => (g ? [{ name: g.name, symbol: "fa-expand", an: true, hinweis: g.hinweis }] : []))(bilderLabel(b.kennung)),
     ];
   }
 

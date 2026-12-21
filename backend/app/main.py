@@ -26,6 +26,7 @@ from .artikel import Artikelleser, original_weg, wege
 from .bibliothek import Bibliothek
 from .buecherlader import Buecherlader, Regeln as Laderregeln
 from .bilder import Grossbilder
+from .bilder.auftrag import Bilderjob
 from .bilder.dienst import Steckbriefstufe
 from .bilder.api import router as bilder_router
 from .buecherlader.api import router as buecherlader_router, symbol_router as katalogsymbol_router
@@ -95,7 +96,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     geruest = Geruest(name="Nachschlag", kennung="nachschlag", rolle="liest jede Quelle der Bibliothek", symbol="fa-book-open", symbolbild="/symbol-frei.svg",
                       farbe="#08758b", fassung=FASSUNG, daten=daten, einstellungen=AppEinstellungen,
                       oberflaeche=WURZEL / "frontend" / "dist", transport=transport,
-                      gleichzeitig=3,                    # Indexbau, Übersetzungen und Sammlungen nebeneinander, je Art höchstens einer
+                      gleichzeitig=4,                    # Indexbau, Übersetzungen, Sammlungen und der Job des Bildholers (spiegelt nur, HELF-537) nebeneinander, je Art höchstens einer
                       leitstelle_wahlweise=True)         # Nachschlag liest auch ohne KI (WIKI-11); was sie braucht, fehlt dann
     e = lambda: geruest.einstellungen.stand  # noqa: E731
 
@@ -162,6 +163,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     geruest.verbindung_anmelden("Bildholer", grossbilder.verbindung, wahlweise=True)
     geruest.begleiter_anmelden(themen)                   # nach Meins: Einträge lesen Lesestand und Notizen von dort
     geruest.begleiter_anmelden(grossbilder)              # nach Meins und Themen: liest deren Artikel
+    geruest.begleiter_anmelden(Bilderjob(geruest.auftraege, grossbilder))   # der Bildholer als Job (HELF-537)
     geruest.begleiter_anmelden(indexauftraege)
     kategorienauftraege = Indexauftraege(kategorienablage, bibliothek, geruest.auftraege,
                                          lambda: e().indexdienst_schluessel.get_secret_value(),

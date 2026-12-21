@@ -33,6 +33,7 @@ class Vormerkung(BaseModel):
     quelle: str = Field(pattern=r"^[a-z0-9.-]+\.org$", description="Wiki, aus dem die Bilder stammen, etwa de.wikipedia.org")
     namen: list[str] = Field(max_length=2000, description="Dateinamen wie im Buch (ohne Präfix Datei:)")
     vorrang: Vorrang = 1
+    buch: str = Field("", max_length=200, description="Buch (Datei mit Fassung), zu dem die Bilder gehören; für die Labels")
 
 
 class Bildzeile(BaseModel):
@@ -54,3 +55,10 @@ class Stand(BaseModel):
     fehlgeschlagen: int
     offen: dict[str, int] = Field(default_factory=dict, description="vorgemerkt und noch nicht geholt, je Vorrang")
     zuletzt: list[Bildzeile] = Field(default_factory=list)
+
+
+class Buchbilder(BaseModel):
+    """Die Bilder eines Buchs beim Bildholer (HELF-537)."""
+    geholt: int = 0
+    offen: int = 0
+    fehlt: int = 0

@@ -438,14 +438,16 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .filtergruppe button:hover { background: var(--flaeche-2); }
 .filtergruppe button i { width: 16px; color: var(--text-3); }
 .filtergruppe button.an i { color: var(--akzent); }
-.filtergruppe button .buchmarke { align-items: flex-start; }
-.filtergruppe button .buchmarke .sprachmarke { padding-top: .2em; }      /* die Flagge steht auf der ersten Zeile */
+.filtergruppe button .buchmarke { min-width: 0; overflow: hidden; }
+.filtergruppe button .buchmarke > :not(.sprachmarke) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Zeichen einer Wahl (WIKI-103): größer als ein Haken-Kästchen, ohne Haken; gewählt Akzentfläche mit Kern */
-.wahlzeichen { flex: none; position: relative; width: 20px; height: 20px; border-radius: var(--r1);
-               box-shadow: inset 0 0 0 2px var(--rand-stark); transition: background-color var(--ruhig), box-shadow var(--ruhig); }
-.wahlzeichen.an { background: var(--akzent-flaeche); box-shadow: none; }
-.wahlzeichen.an::after { content: ""; position: absolute; inset: 6px; border-radius: 2px; background: var(--auf-akzent); }
+/* Zeichen einer Wahl (WIKI-103, Entwurf 02 HELF-537): ein kleines Kästchen wie im Entwurf, gewählt in der Akzentfarbe mit
+   Haken; ruhig in beiden Modi (kein heller Block im dunklen) */
+.wahlzeichen { flex: none; position: relative; width: 1rem; height: 1rem; border-radius: 3px;
+               box-shadow: inset 0 0 0 1.5px var(--text-3); transition: background-color var(--ruhig), box-shadow var(--ruhig); }
+.wahlzeichen.an { background: var(--akzent); box-shadow: none; }
+.wahlzeichen.an::after { content: ""; position: absolute; inset: 0; background: var(--hg);
+                         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
 .filtergruppe button.aus { color: var(--text-3); }
 .filtergruppe button .zahl { margin-left: auto; font-family: var(--schrift-zahl); color: var(--text-3); font-size: var(--marke); }
 .filtergruppe button .zahl i { color: var(--akzent); }

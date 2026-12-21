@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +26,10 @@ CREATE INDEX IF NOT EXISTS geholt_am ON geholt (am);
 CREATE TABLE IF NOT EXISTS fehlt (quelle TEXT NOT NULL, name TEXT NOT NULL, grund TEXT NOT NULL, am TEXT NOT NULL,
                                   PRIMARY KEY (quelle, name)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS zustand (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);
+-- zu welchem Buch (Datei, Kennung mit Fassung) ein Bild gehört (HELF-537): für die Labels der Bibliothek; ein Bild kann
+-- zu mehreren Büchern gehören und wird trotzdem nur einmal geholt
+CREATE TABLE IF NOT EXISTS buch_bild (buch TEXT NOT NULL, quelle TEXT NOT NULL, name TEXT NOT NULL,
+                                      PRIMARY KEY (buch, quelle, name)) WITHOUT ROWID;
 """
 
 
@@ -35,6 +40,7 @@ def _jetzt() -> str:
 class Schlange:
     def __init__(self, datei: Path) -> None:
         datei.parent.mkdir(parents=True, exist_ok=True)
+        self._datei = datei
         self._v = sqlite3.connect(datei, check_same_thread=False, isolation_level=None)
         self._v.executescript(SCHEMA)
 
@@ -63,13 +69,17 @@ class Schlange:
 
     # ----- Warteschlange ---------------------------------------------------------------------------------------------
 
-    def vormerken(self, quelle: str, namen: list[str], vorrang: int) -> int:
+    def vormerken(self, quelle: str, namen: list[str], vorrang: int, buch: str = "") -> int:
         """Merkt Namen vor (ohne die schon geholten und die, die es in der Quelle nicht gibt); ein höherer Vorrang zieht
-        eine Vormerkung nach vorn. Gibt zurück, wie viele neu oder vorgezogen sind."""
+        eine Vormerkung nach vorn. Mit `buch` gehören die Namen zu diesem Buch, auch die schon geholten. Gibt zurück,
+        wie viele neu oder vorgezogen sind (die Zuordnung zum Buch zählt nicht mit)."""
         jetzt = time.time()
-        vorher = self._v.total_changes
         with self._v:
             self._v.execute("BEGIN")
+            if buch:
+                self._v.executemany("INSERT OR IGNORE INTO buch_bild VALUES (?, ?, ?)",
+                                    [(buch, quelle, n) for n in dict.fromkeys(namen)])
+            vorher = self._v.total_changes
             for name in dict.fromkeys(namen):
                 if self._v.execute("SELECT 1 FROM geholt WHERE quelle=? AND name=? UNION ALL "
                                    "SELECT 1 FROM fehlt WHERE quelle=? AND name=?", (quelle, name, quelle, name)).fetchone():
@@ -115,6 +125,16 @@ class Schlange:
 
     def offen(self) -> dict[str, int]:
         return {str(v): n for v, n in self._v.execute("SELECT vorrang, COUNT(*) FROM warte GROUP BY vorrang")}
+
+    def je_buch(self) -> dict[str, dict[str, int]]:
+        """Je Buch: wie viele seiner Bilder geholt, noch offen und in der Quelle nicht zu haben sind. Mit eigener
+        Leseverbindung (WAL), damit es neben dem Arbeiter in einem anderen Faden laufen kann."""
+        with closing(sqlite3.connect(self._datei)) as v:
+            return {b: {"geholt": g, "offen": o, "fehlt": f} for b, g, o, f in v.execute(
+            "SELECT bb.buch, COUNT(g.name), COUNT(w.name), COUNT(f.name) FROM buch_bild bb "
+            "LEFT JOIN geholt g ON g.quelle = bb.quelle AND g.name = bb.name "
+            "LEFT JOIN warte w ON w.quelle = bb.quelle AND w.name = bb.name "
+            "LEFT JOIN fehlt f ON f.quelle = bb.quelle AND f.name = bb.name GROUP BY bb.buch")}
 
     def zuletzt(self, anzahl: int = 6) -> list[Bildzeile]:
         return [Bildzeile(quelle=q, name=n, breite=b, original=o, am=am) for q, n, b, o, am in self._v.execute(

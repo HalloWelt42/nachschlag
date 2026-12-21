@@ -128,6 +128,19 @@ async def test_schnittstelle(tmp_path):
         assert (await c.get("/api/v1/stand")).json()["offen"] == {"0": 2}
 
 
+async def test_bilder_je_buch_fuer_die_labels(umgebung):
+    """HELF-537: je Buch geholt, offen und nicht zu haben; ein Bild in zwei Büchern wird einmal geholt, zählt bei beiden."""
+    schlange, arbeiter, *_ = umgebung
+    schlange.vormerken(QUELLE, ["A.jpg", "B.jpg", "Fehlt.jpg"], 1, "wikipedia_de_all_2026-10")
+    schlange.vormerken(QUELLE, ["A.jpg"], 1, "wikipedia_de_medicine_2026-10")
+    schlange.geholt(QUELLE, "A.jpg", 1280, 4000, 10)
+    schlange.fehlt(QUELLE, "Fehlt.jpg", "gibt es nicht")
+    assert schlange.je_buch() == {"wikipedia_de_all_2026-10": {"geholt": 1, "offen": 1, "fehlt": 1},
+                                  "wikipedia_de_medicine_2026-10": {"geholt": 1, "offen": 0, "fehlt": 0}}
+    assert schlange.vormerken(QUELLE, ["A.jpg"], 1, "wikipedia_de_geo_2026-10") == 0          # schon geholt
+    assert schlange.je_buch()["wikipedia_de_geo_2026-10"]["geholt"] == 1
+
+
 def test_ablage_pfade(tmp_path):
     p = ablage.pfad(tmp_path, QUELLE, "Saturn_(Planet).jpg")
     assert p.parent.parent == tmp_path / QUELLE and len(p.parent.name) == 2 and p.name == "Saturn_(Planet).jpg"

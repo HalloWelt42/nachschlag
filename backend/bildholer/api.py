@@ -11,7 +11,7 @@ import httpx
 from fastapi import FastAPI
 
 from .arbeiter import Arbeiter
-from .modelle import Regeln, Stand, Vormerkung
+from .modelle import Buchbilder, Regeln, Stand, Vormerkung
 from .quelle import Bildquelle
 from .schlange import Schlange
 
@@ -36,6 +36,11 @@ def app_bauen(daten: Path, ablage: Path, client: httpx.AsyncClient | None = None
     async def stand() -> Stand:
         return arbeiter.stand()
 
+    @app.get("/api/v1/buecher", response_model=dict[str, Buchbilder])
+    async def buecher() -> dict[str, Buchbilder]:
+        """Je Buch: geholt, offen, nicht zu haben (für die Labels der Bibliothek)."""
+        return {b: Buchbilder(**z) for b, z in (await asyncio.to_thread(schlange.je_buch)).items()}
+
     @app.get("/api/v1/regeln", response_model=Regeln)
     async def regeln() -> Regeln:
         return schlange.regeln()
@@ -48,7 +53,7 @@ def app_bauen(daten: Path, ablage: Path, client: httpx.AsyncClient | None = None
 
     @app.post("/api/v1/vormerken")
     async def vormerken(eingabe: Vormerkung) -> dict[str, int]:
-        neu = schlange.vormerken(eingabe.quelle, eingabe.namen, eingabe.vorrang)
+        neu = schlange.vormerken(eingabe.quelle, eingabe.namen, eingabe.vorrang, eingabe.buch)
         if neu:
             arbeiter.wecken()
         return {"vorgemerkt": neu}

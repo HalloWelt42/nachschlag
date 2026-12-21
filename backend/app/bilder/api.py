@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 
 from appkern.app import Geruest
 from bildholer.ablage import Angaben
-from bildholer.modelle import Stand
+from bildholer.modelle import Buchbilder, Stand
 
 from .dienst import Grossbilder
 
@@ -21,6 +21,12 @@ def router(geruest: Geruest, bilder: Grossbilder) -> APIRouter:
         if s is None:
             raise HTTPException(503, "Der Bildholer antwortet nicht")
         return s
+
+    @r.get("/buecher", response_model=dict[str, Buchbilder], dependencies=[geruest.pflicht],
+           summary="Große Bilder je Buch: geholt, offen, nicht zu haben")
+    async def buecher() -> dict[str, Buchbilder]:
+        """Für die Labels der Bibliothek (HELF-537); antwortet der Bildholer nicht, leer (dann keine Labels)."""
+        return await bilder.buchbilder()
 
     @r.post("/anhalten", response_model=Stand, dependencies=[geruest.mensch], summary="Bildholer anhalten")
     async def anhalten() -> Stand:

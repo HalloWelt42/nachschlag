@@ -16,7 +16,7 @@ from appkern.app.begleiter import Begleiter
 from appkern.app.geruest import Verbindung
 from bildholer import ablage
 from bildholer.ablage import Angaben
-from bildholer.modelle import Regeln, Stand, Vormerkung
+from bildholer.modelle import Buchbilder, Regeln, Stand, Vormerkung
 
 from ..artikel import Artikelleser
 from ..bibliothek import BuchFehlt, EintragFehlt
@@ -147,7 +147,7 @@ class Grossbilder(Begleiter):
             return 0
         await self.regeln_schicken()
         antwort = await self._anruf("POST", "/vormerken",
-                                    json=Vormerkung(quelle=quelle, namen=namen, vorrang=vorrang).model_dump())
+                                    json=Vormerkung(quelle=quelle, namen=namen, vorrang=vorrang, buch=buch).model_dump())
         return antwort.json().get("vorgemerkt", 0) if antwort else 0
 
     async def geoeffnet(self, artikel: Artikel) -> None:
@@ -161,6 +161,11 @@ class Grossbilder(Begleiter):
     async def stand(self) -> Stand | None:
         antwort = await self._anruf("GET", "/stand")
         return Stand.model_validate(antwort.json()) if antwort else None
+
+    async def buchbilder(self) -> dict[str, Buchbilder]:
+        """Je Buch (Datei mit Fassung) die Bilder beim Bildholer: geholt, offen, nicht zu haben (Labels, HELF-537)."""
+        antwort = await self._anruf("GET", "/buecher")
+        return {b: Buchbilder.model_validate(z) for b, z in antwort.json().items()} if antwort else {}
 
     async def anhalten(self, an: bool) -> Stand | None:
         antwort = await self._anruf("POST", "/anhalten" if an else "/fortsetzen")

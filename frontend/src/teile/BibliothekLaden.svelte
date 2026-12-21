@@ -9,6 +9,8 @@
   import { abbestellen, durchsichtStarten, umschalten, zurueckSchalten } from "../lib/schnittstelle";
   import BibliothekQuellen from "./BibliothekQuellen.svelte";
   import Ladebalken from "./Ladebalken.svelte";
+  import { bilderLabel, buchlabelsLaden } from "../lib/buchlabels.svelte";
+  import { onMount } from "svelte";
 
   const DURCHSICHT: Record<string, string> = { taeglich: "täglich", woechentlich: "wöchentlich", monatlich: "monatlich" };
   const SPRACHE: Record<string, string> = { de: "Deutsch", en: "Englisch", mul: "Mehrsprachige" };
@@ -33,6 +35,7 @@
     }
   }
   const wann = (iso: string) => `${datum(iso.slice(0, 10))}, ${iso.slice(11, 16)} Uhr`;
+  onMount(() => void buchlabelsLaden());
 </script>
 
 <div class="katalog-seite bib-oben">
@@ -108,14 +111,18 @@
                 <td><span class="abo-titel">{a.titel}</span><span class="datei-k">{a.stamm}</span></td>
                 <td>
                   {#if a.rueckfall}
+                    {@const g = bilderLabel(a.rueckfall.kennung)}
                     <div class="platz-f vorige"><span class="f">{monat(kennung(a.rueckfall.kennung))}</span>
+                      {#if g}<span class="b-label" title={g.hinweis}><i class="fa-solid fa-expand"></i>{g.name}</span>{/if}
                       <span class="z">{a.rueckfall.bleibt ? `Rückfall, bleibt: ${a.rueckfall.bleibt}` : `Rückfall, entfernt ab ${datum(a.rueckfall.entfernt_ab)}`}</span>
                       <button class="knopf still" disabled={!!arbeitet} onclick={() => tun(a.stamm, () => zurueckSchalten(a.stamm))}>
                         <i class="fa-solid fa-rotate-left"></i>Zurück</button></div>
                   {:else}<div class="platz-f ohne"><span class="z">keine</span></div>{/if}
                 </td>
                 <td>
-                  {#if a.lokal_stand}<div class="platz-f aktiv"><span class="f">{monat(a.lokal_stand)}</span><span class="z">aktiv</span></div>
+                  {#if a.lokal_stand}{@const g = bilderLabel(`${a.stamm}_${a.lokal_stand}`)}
+                    <div class="platz-f aktiv"><span class="f">{monat(a.lokal_stand)}</span><span class="z">aktiv</span>
+                      {#if g}<span class="b-label" title={g.hinweis}><i class="fa-solid fa-expand"></i>{g.name}</span>{/if}</div>
                   {:else}<div class="platz-f ohne"><span class="z">noch nicht da</span></div>{/if}
                 </td>
                 <td>
