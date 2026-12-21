@@ -1342,7 +1342,7 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 
 /* ===== Bibliothek: Meine Bücher, Katalog, Fassungen und Laden (WIKI-57, Entwürfe bibliothek.html, katalog.html, fassungen.html) ===== */
 /* seitlicher Innenabstand des Rollfelds, damit der stehende Kopf des Katalogs bis an dessen Ränder reicht (Telefon: ohne) */
-.bib-seite { --bib-rand: 16px; }
+.bib-seite { --bib-rand: 16px; container: bibseite / inline-size; }
 .mobil .bib-seite { --bib-rand: 0px; }
 .bib-reiter { padding: 0 var(--a5) var(--a2); }
 /* Abstand oben nur bei Reitern ohne stehenden Kopf; der Katalog hat seinen Seitenkopf mit eigenem Abstand (WIKI-63) */
@@ -1357,18 +1357,69 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .ordnerzeile code { font-family: var(--schrift-code); color: var(--text); overflow-wrap: anywhere; }
 .ordnerzeile .rechts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--a3); }
 .ordnerzeile .zahl { font-family: var(--schrift-zahl); }
-.buch-gross { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--a2) var(--a4); padding: var(--a4); border-radius: var(--r3); background: var(--flaeche);
-              box-shadow: var(--schatten); }
-.buch-gross.archiviert { opacity: .75; }
-.buch-gross .sym { width: 64px; height: 64px; border-radius: var(--r3); display: grid; place-items: center; background: var(--flaeche-2); color: var(--petrol); font-size: var(--seitentitel); grid-row: span 3; }
-.buch-gross .kopfzeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--a2) var(--a3); min-width: 0; }
-.buch-gross .kopfzeile b { font-size: var(--titel); font-weight: 600; }
-.buch-gross .kopfzeile .datei { font-family: var(--schrift-code); font-size: var(--marke); color: var(--text-3); overflow-wrap: anywhere; }
-.buch-gross .beschr { color: var(--text-2); font-size: var(--klein); }
-.buch-gross .aktionen { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: var(--a2); align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
-.buch-gross .kennzahlen { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--a2) var(--a4); grid-column: 2 / -1; padding-top: var(--a2); border-top: 1px solid var(--rand); }
-.buch-gross .buch-loeschen { grid-column: 1 / -1; }   /* Rückfrage zum Löschen über die ganze Karte (WIKI-77) */
-.buch-gross .faehig { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+/* Meine Bücher (Entwurf 02, HELF-537): eine ruhige Liste, je Buch eine Zeile; ein Klick öffnet das Buch, Info zeigt daneben
+   die Angaben. Spalten im Raster der Liste, damit Art, Zahlen und Abo untereinander fluchten. */
+.bibliothek .liste-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a6); align-items: start; }
+.bibliothek .liste-detail.mit-detail { grid-template-columns: minmax(0, 1fr) 20rem; }
+.buchliste { container: buecherliste / inline-size; display: grid; }
+.buchzeile { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 8rem 5.5rem 5rem 10rem auto; gap: var(--a3); align-items: center;
+        padding: var(--a2) var(--a2); border-radius: var(--r1); cursor: pointer; }
+.buchzeile:not(.buch-kopf):hover, .buchzeile.gewaehlt { background: var(--flaeche); }
+.buchzeile.archiviert { opacity: .7; }
+.buch-kopf { cursor: default; font-size: var(--marke); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding-block: 0 var(--a1); }
+.buchzeile .rechts, .b-zahl { text-align: right; }
+.b-zeichen { width: 2.25rem; height: 2.25rem; display: grid; place-items: center; color: var(--petrol); font-size: var(--gross); align-self: start; }
+.b-zeichen .buchzeichen { width: 100%; height: 100%; object-fit: contain; }
+.b-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--a2); min-width: 0; }
+.b-name { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
+.b-text { flex-basis: 100%; font-size: var(--klein); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-labels { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px var(--a3); font-size: var(--marke); color: var(--text-3); }
+.b-label { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.b-label i { color: var(--gut); }
+.b-label.fehlt i { color: var(--warn); }
+.b-laedt { flex-basis: 100%; max-width: 22rem; }
+.b-art { font-size: var(--klein); color: var(--text-2); }
+.b-zahl { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; font-size: var(--klein); white-space: nowrap; }
+.abo { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--klein); white-space: nowrap; }
+.abo.gut i { color: var(--gut); }
+.abo:is(.neu, .laedt) i { color: var(--warn); }
+.abo.aus { color: var(--text-3); }
+.buchzeile.teil { padding-left: var(--a5); }
+.b-info:not(.aktiv) { background: none; color: var(--text-3); }
+.buchzeile:hover .b-info:not(.aktiv) { color: var(--text); }
+.buendel-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--a2); padding: var(--a3) var(--a2) var(--a1); }
+.buendel-zeile > i { color: var(--akzent); }
+.bibliothek .detail { position: sticky; top: var(--a4); display: flex; flex-direction: column; gap: var(--a2); font-size: var(--klein); }
+.bibliothek .detail-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--a2); }
+.bibliothek .detail-kopf h2 { margin: 0; font-family: var(--schrift-titel); font-size: var(--gross); font-weight: 500; line-height: 1.25; }
+.bibliothek .detail .leise { margin: 0; color: var(--text-2); }
+.b-datei { font-family: var(--schrift-code); font-size: var(--marke); color: var(--text-3); overflow-wrap: anywhere; }
+.bibliothek .detail .werte { display: flex; flex-direction: column; margin: var(--a2) 0 0; }
+.bibliothek .detail .werte dt { font-size: var(--marke); color: var(--text-3); }
+.bibliothek .detail .werte dd { margin: 0; }
+.bibliothek .detail .werte dd + dt { margin-top: var(--a2); }
+.bibliothek .detail .rand-titel { margin-top: var(--a3); }
+.merkmale { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--a1); }
+.merkmale li { display: flex; flex-wrap: wrap; gap: 0 var(--a2); align-items: baseline; }
+.merkmale li > i { color: var(--gut); width: 1rem; }
+.merkmale li.aus > i { color: var(--text-3); }
+.merkmale li .leise { flex-basis: 100%; padding-left: calc(1rem + var(--a2)); font-size: var(--marke); }
+.bibliothek .detail-knoepfe { display: flex; flex-wrap: wrap; gap: var(--a2); margin-top: var(--a3); }
+@container buecherliste (max-width: 54rem) {
+  .buchzeile { grid-template-columns: 2.25rem minmax(0, 1fr) 5.5rem 5rem auto; grid-template-areas: "z t a g i" "z t abo abo i"; row-gap: var(--a1); }
+  .b-zeichen { grid-area: z; } .b-titel { grid-area: t; } .b-zahl[data-k="Artikel"] { grid-area: a; } .b-zahl[data-k="Größe"] { grid-area: g; }
+  .b-abo { grid-area: abo; text-align: right; } .b-info { grid-area: i; }
+  .b-art, .buch-kopf { display: none; }
+}
+@container buecherliste (max-width: 30rem) {
+  .buchzeile { grid-template-columns: 2.25rem minmax(0, 1fr) auto; grid-template-areas: "z t i" "z a i" "z g i" "z abo i"; }
+  .b-zahl, .b-abo { text-align: left; }
+  .b-zahl::before { content: attr(data-k) " "; color: var(--text-3); font-family: var(--schrift); }
+}
+@container bibseite (max-width: 62rem) {
+  .bibliothek .liste-detail.mit-detail { grid-template-columns: minmax(0, 1fr); }
+  .bibliothek .detail { position: static; padding: var(--a4); border-radius: var(--r1); background: var(--flaeche); }
+}
 .kennzahl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .kennzahl .k { font-size: var(--marke); text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); font-weight: 600; }
 .kennzahl .w { font-family: var(--schrift-zahl); font-size: var(--gross); }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { STAND_AM_ENDE } from "../lib/stand";
-  // Reiter Meine Bücher der Bibliothek (WIKI-57): jede Quelle mit Kennzahlen, Fähigkeiten und Abo. Hat eine Art von Buch
+  // Reiter Meine Bücher der Bibliothek (WIKI-57, Entwurf 02 HELF-537): eine ruhige Liste, je Buch eine Zeile mit Art,
+  // Artikeln, Größe, Abo und kleinen Labels; ein Klick öffnet das Buch, der Knopf Info zeigt daneben die Angaben. Hat eine Art von Buch
   // noch keinen eigenen Baustein, steht das sichtbar daran ("Eigene Ansicht fehlt", mit dem Erzeuger), und oben fasst ein
   // Band zusammen, für welche Erzeuger eine Ansicht fehlt: so sieht man, wo noch gebaut werden muss. Jedes Buch lässt
   // sich ganz löschen (kaputt oder nicht gewollt, WIKI-77), nach einer Rückfrage im Ablauf.
@@ -36,6 +37,20 @@
   let arbeitet = $state("");
   let loeschen = $state("");                         // Kennung des Buchs, dessen Löschen gerade gefragt wird
   let gemeldet = $state("");
+  let gewaehlt = $state("");                         // Kennung des Buchs, dessen Angaben daneben stehen
+  const gewaehltesBuch = $derived(bibliothek.buecher.find((b) => b.kennung === gewaehlt));
+
+  interface Merkmal { name: string; symbol: string; an: boolean; hinweis: string }
+  /** Was ein Buch kann, als kleine Labels an der Zeile und als Liste in den Angaben (eine Quelle für beide) */
+  function merkmale(b: Buch): Merkmal[] {
+    return [
+      { name: b.faehigkeiten.lesedesign ? "Eigene Ansicht" : "Originalansicht", symbol: b.faehigkeiten.lesedesign ? "fa-book-open-reader" : "fa-person-digging",
+        an: b.faehigkeiten.lesedesign, hinweis: b.faehigkeiten.lesedesign ? "gesetzt im Lesesaal" : `kein Baustein für ${b.erzeuger.split(/[ ,]/)[0] || "diesen Erzeuger"}, öffnet wie in der Quelle` },
+      { name: "Volltext", symbol: "fa-magnifying-glass", an: b.faehigkeiten.volltext, hinweis: b.faehigkeiten.volltext ? "durchsuchbar im Wortlaut" : "kein Volltextindex" },
+      { name: "Titel", symbol: "fa-heading", an: b.faehigkeiten.titelindex, hinweis: b.faehigkeiten.titelindex ? "Vorschläge beim Tippen" : "kein Titelindex" },
+      { name: "Bilder", symbol: "fa-image", an: b.faehigkeiten.bilder, hinweis: b.faehigkeiten.bilder ? "Bilder im Buch" : "ohne Bilder" },
+    ];
+  }
 
   async function loeschenBestaetigt(b: Buch) {
     await tun(b.kennung, async () => {
@@ -83,66 +98,95 @@
         sie öffnen in der Originalansicht: {ohneAnsicht.map(([e, l]) => `${e} (${l.map((b) => b.titel).join(", ")})`).join("; ")}</span></div>
   {/if}
 
-{#snippet karte(b: Buch)}
-    {@const abo = abos.get(stamm(b))}
-    <div class="buch-gross" class:archiviert={!!b.archiv}>
-      <span class="sym"><Buchzeichen buch={b} /></span>
-      <div class="kopfzeile"><b>{b.titel}</b><Sprachmarke kuerzel={b.sprache} name /><span class="datei">{b.kennung}.zim</span></div>
-      <div class="aktionen">
-        <button class="knopf" onclick={() => lesen(b.kennung, b.startseite)}><i class="fa-solid fa-book-open"></i>Öffnen</button>
-        {#if lader.stand?.bereit && !b.archiv}
-          {#if abo}
-            <button class="knopf still" disabled={!!arbeitet} title="Keine neuen Fassungen mehr laden; das Buch bleibt"
-                    onclick={() => tun(b.kennung, () => abbestellen(abo.stamm))}><i class="fa-solid fa-bell-slash"></i>Abo beenden</button>
-          {:else}
-            <button class="knopf" disabled={!!arbeitet} title="Neuere Fassungen von selbst laden"
-                    onclick={() => tun(b.kennung, () => abonnieren(stamm(b)))}><i class="fa-solid fa-bell"></i>Abonnieren</button>
-          {/if}
-        {/if}
-        <button class="knopf still" disabled={!!arbeitet} title="Das Buch ganz löschen (Datei, eigener Index)"
-                onclick={() => (loeschen = b.kennung)}><i class="fa-solid fa-trash-can"></i>Löschen</button>
-      </div>
-      {#if loeschen === b.kennung}
-        <div class="buch-loeschen">
-          <Rueckfrage frage="{b.titel} ganz löschen?" knopf="Löschen" beschaeftigt={arbeitet === b.kennung}
-                      hinweis="Die Datei ({groesse(b.groesse)}) und ihr eigener Index werden gelöscht; Merkzettel und Notizen bleiben. Ohne weitere Fassung endet das Abo; über den Katalog lässt sich das Buch wieder laden."
-                      onabbrechen={() => (loeschen = "")} onja={() => loeschenBestaetigt(b)} />
-        </div>
-      {/if}
-      <div class="beschr">{b.beschreibung || ART[b.art]} · Stand {datum(b.stand)} · {ART[b.art]}
-        {#if b.archiv} · im Archiv{b.archiv.grund === "ersetzt" ? ", ersetzt durch eine neuere Fassung" : ""}{/if}</div>
-      <div class="kennzahlen">
-        <div class="kennzahl"><span class="k">Artikel</span><span class="w">{zahl(b.artikel)}</span></div>
-        <div class="kennzahl"><span class="k">Einträge</span><span class="w">{zahl(b.eintraege)}</span></div>
-        <div class="kennzahl"><span class="k">Medien</span><span class="w">{zahl(b.medien)}</span></div>
-        <div class="kennzahl"><span class="k">Größe</span><span class="w">{groesse(b.groesse)}</span></div>
-        <div class="kennzahl"><span class="k">Abo</span>
-          <span class="w text">{#if abo}{ZUSTAND[abo.zustand].text}{#if abo.zustand === "neuer_da"} ({monat(abo.neuester_stand)}){/if}{:else}kein Abo{/if}</span></div>
-      </div>
-      {#if abo?.zustand === "laedt"}<div class="buch-laden"><Ladebalken stamm={abo.stamm} /></div>{/if}
-      <div class="faehig">
-        {#if b.faehigkeiten.lesedesign}<span class="faehigkeit an"><i class="fa-solid fa-book-open-reader"></i>Eigene Ansicht</span>
-        {:else}<span class="faehigkeit fehlt" title="Für diese Art von Buch gibt es noch keinen Baustein; es öffnet in der Originalansicht">
-          <i class="fa-solid fa-person-digging"></i>Eigene Ansicht fehlt, Originalansicht</span>{/if}
-        {#if b.faehigkeiten.volltext}<span class="faehigkeit an"><i class="fa-solid fa-magnifying-glass"></i>Volltextindex</span>{/if}
-        {#if b.faehigkeiten.titelindex}<span class="faehigkeit an"><i class="fa-solid fa-heading"></i>Titelindex</span>{/if}
-        {#if b.faehigkeiten.bilder}<span class="faehigkeit an"><i class="fa-solid fa-image"></i>Bilder</span>{/if}
-        <span class="faehigkeit"><i class="fa-solid fa-gears"></i>Erzeuger {b.erzeuger || "unbekannt"}</span>
-      </div>
-    </div>
+{#snippet labels(b: Buch)}
+  <span class="b-labels">
+    {#each merkmale(b) as m (m.name)}<span class="b-label" class:fehlt={!m.an} title={m.hinweis}><i class="fa-solid {m.symbol}"></i>{m.name}</span>{/each}
+  </span>
 {/snippet}
 
-  {#each ordnen(buecher) as e (e.art === "buch" ? e.buch.kennung : e.kennung)}
-    {#if e.art === "buch"}{@render karte(e.buch)}
-    {:else}
-      <!-- Bündel (WIKI-83): eine Ebene, das Gesamtbuch zuerst, die Themen darunter; jede Datei behält ihre Knöpfe -->
-      <section class="buendel-ebene in-bibliothek" aria-label={`Bündel ${e.titel}`}>
-        <div class="buendel-kopf"><i class="fa-solid fa-layer-group"></i><b>{e.titel}</b>
-          <span class="buendel-angabe">Bündel aus {(e.gesamt ? 1 : 0) + e.themen.length} Dateien{e.gesamt ? ": das Gesamtbuch und seine Themen" : ""}</span></div>
-        {#if e.gesamt}{@render karte(e.gesamt)}{/if}
-        {#each e.themen as t (t.kennung)}{@render karte(t)}{/each}
-      </section>
+{#snippet zeile(b: Buch, teil = false)}
+  {@const abo = abos.get(stamm(b))}
+  <!-- die ganze Zeile öffnet das Buch; Angaben, Abo und Löschen hinter dem Knopf Info (Entwurf 02, HELF-537) -->
+  <div class="buchzeile" class:teil class:archiviert={!!b.archiv} class:gewaehlt={gewaehlt === b.kennung} role="row" tabindex="-1"
+       onclick={(e) => { if (!(e.target as HTMLElement).closest(".b-info")) lesen(b.kennung, b.startseite); }}
+       onkeydown={() => undefined}>
+    <span class="b-zeichen" role="cell"><Buchzeichen buch={b} /></span>
+    <span class="b-titel" role="cell">
+      <button class="b-name" type="button" title="{b.titel} öffnen">{b.titel}</button><Sprachmarke kuerzel={b.sprache} />
+      <span class="b-text">{b.beschreibung || ART[b.art]} · Stand {datum(b.stand)}{#if b.archiv} · im Archiv{/if}</span>
+      {@render labels(b)}
+      {#if abo?.zustand === "laedt"}<span class="b-laedt"><Ladebalken stamm={abo.stamm} /></span>{/if}
+    </span>
+    <span class="b-art" role="cell">{ART[b.art]}</span>
+    <span class="b-zahl" role="cell" data-k="Artikel">{zahl(b.artikel)}</span>
+    <span class="b-zahl" role="cell" data-k="Größe">{groesse(b.groesse)}</span>
+    <span class="b-abo" role="cell">{#if abo}<span class="abo {ZUSTAND[abo.zustand].klasse}"><i class="fa-solid {ZUSTAND[abo.zustand].symbol}"></i>{ZUSTAND[abo.zustand].text}</span>
+      {:else}<span class="abo aus"><i class="fa-solid fa-circle-minus"></i>kein Abo</span>{/if}</span>
+    <button class="rund b-info" type="button" class:aktiv={gewaehlt === b.kennung} title="Angaben, Abo und Löschen" aria-label="Angaben zu {b.titel}"
+            aria-pressed={gewaehlt === b.kennung} onclick={() => (gewaehlt = gewaehlt === b.kennung ? "" : b.kennung)}><i class="fa-solid fa-circle-info"></i></button>
+  </div>
+{/snippet}
+
+{#snippet angaben(b: Buch)}
+  {@const abo = abos.get(stamm(b))}
+  <aside class="detail" aria-label="Angaben zu {b.titel}">
+    <div class="detail-kopf"><h2>{b.titel}</h2>
+      <button class="rund" type="button" title="Schließen" aria-label="Schließen" onclick={() => (gewaehlt = "")}><i class="fa-solid fa-xmark"></i></button></div>
+    <p class="leise">{b.beschreibung || ART[b.art]}</p>
+    <code class="b-datei">{b.kennung}.zim</code>
+    <dl class="werte">
+      <dt>Artikel</dt><dd>{zahl(b.artikel)}</dd>
+      <dt>Einträge</dt><dd>{zahl(b.eintraege)}</dd>
+      <dt>Medien</dt><dd>{zahl(b.medien)}</dd>
+      <dt>Größe</dt><dd>{groesse(b.groesse)}</dd>
+      <dt>Stand</dt><dd>{datum(b.stand)}</dd>
+      <dt>Art</dt><dd>{ART[b.art]}</dd>
+      <dt>Erstellt mit</dt><dd>{b.erzeuger || "unbekannt"}</dd>
+      <dt>Abo</dt><dd>{#if abo}{ZUSTAND[abo.zustand].text}{#if abo.zustand === "neuer_da"} ({monat(abo.neuester_stand)}){/if}{:else}kein Abo{/if}</dd>
+      {#if b.archiv}<dt>Archiv</dt><dd>{b.archiv.grund === "ersetzt" ? "ersetzt durch eine neuere Fassung" : "im Archiv"}</dd>{/if}
+    </dl>
+    <h3 class="rand-titel">Funktionen</h3>
+    <ul class="merkmale">
+      {#each merkmale(b) as m (m.name)}<li class:aus={!m.an}><i class="fa-solid {m.an ? 'fa-check' : 'fa-minus'}"></i>{m.name}<span class="leise">{m.hinweis}</span></li>{/each}
+    </ul>
+    <div class="detail-knoepfe">
+      <button class="knopf primaer" type="button" onclick={() => lesen(b.kennung, b.startseite)}><i class="fa-solid fa-book-open"></i>Öffnen</button>
+      {#if lader.stand?.bereit && !b.archiv}
+        {#if abo}
+          <button class="knopf" type="button" disabled={!!arbeitet} title="Keine neuen Fassungen mehr laden; das Buch bleibt"
+                  onclick={() => tun(b.kennung, () => abbestellen(abo.stamm))}><i class="fa-solid fa-bell-slash"></i>Abo beenden</button>
+        {:else}
+          <button class="knopf" type="button" disabled={!!arbeitet} title="Neuere Fassungen von selbst laden"
+                  onclick={() => tun(b.kennung, () => abonnieren(stamm(b)))}><i class="fa-solid fa-bell"></i>Abonnieren</button>
+        {/if}
+      {/if}
+      <button class="knopf" type="button" disabled={!!arbeitet} title="Das Buch ganz löschen (Datei, eigener Index)"
+              onclick={() => (loeschen = b.kennung)}><i class="fa-solid fa-trash-can"></i>Löschen</button>
+    </div>
+    {#if loeschen === b.kennung}
+      <Rueckfrage frage="{b.titel} ganz löschen?" knopf="Löschen" beschaeftigt={arbeitet === b.kennung}
+                  hinweis="Die Datei {b.kennung}.zim ({groesse(b.groesse)}) und ihr eigener Index werden gelöscht; Merkzettel und Notizen bleiben. Ohne weitere Fassung endet das Abo; über den Katalog lässt sich das Buch wieder laden."
+                  onabbrechen={() => (loeschen = "")} onja={() => loeschenBestaetigt(b)} />
     {/if}
-  {/each}
+  </aside>
+{/snippet}
+
+  <div class="liste-detail" class:mit-detail={!!gewaehltesBuch}>
+    <div class="buchliste" role="table" aria-label="Meine Bücher">
+      <div class="buchzeile buch-kopf" role="row"><span role="columnheader"></span><span role="columnheader">Buch</span><span role="columnheader">Art</span>
+        <span role="columnheader" class="rechts">Artikel</span><span role="columnheader" class="rechts">Größe</span><span role="columnheader">Abo</span><span role="columnheader"></span></div>
+      {#each ordnen(buecher) as e (e.art === "buch" ? e.buch.kennung : e.kennung)}
+        {#if e.art === "buch"}{@render zeile(e.buch)}
+        {:else}
+          <!-- Bündel (WIKI-83): das Gesamtbuch zuerst, die Themen eingerückt darunter -->
+          <div class="buendel-zeile" role="row"><i class="fa-solid fa-layer-group"></i><b>{e.titel}</b>
+            <span class="leise">Paket aus {(e.gesamt ? 1 : 0) + e.themen.length} Dateien</span></div>
+          {#if e.gesamt}{@render zeile(e.gesamt, true)}{/if}
+          {#each e.themen as t (t.kennung)}{@render zeile(t, true)}{/each}
+        {/if}
+      {/each}
+    </div>
+    {#if gewaehltesBuch}{@render angaben(gewaehltesBuch)}{/if}
+  </div>
   {#each bibliothek.fehler as f}<div class="fehlertext buchfehler">{f}</div>{/each}
 </div>
