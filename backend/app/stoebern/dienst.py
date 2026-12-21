@@ -229,7 +229,7 @@ class Stoebern:
         """Eine Buchseite: um einen Artikel herum (er in der Mitte), ab einem Buchstaben, ab einer Stelle vorwärts oder vor
         einer Stelle rückwärts."""
         a = self._bib.archiv(buch)
-        springt = lambda pfad: bool(self._bib.weiterleitung(buch, pfad))  # noqa: E731
+        springt = lambda pfad: self._bib.springt(buch, pfad)  # noqa: E731
         datei = self._eigen.datei(buch) if self._eigen else None
 
         def nach_titelfolge() -> Buchseite | None:

@@ -56,10 +56,15 @@ CREATE TABLE IF NOT EXISTS wikizahl (buch INTEGER NOT NULL, kennung TEXT NOT NUL
                                      PRIMARY KEY (buch, kennung)) WITHOUT ROWID;
 """
 
+#: die Tabellen, die eine Datei der Ablage haben muss
+TABELLEN = {"angaben", "kategorie", "synonym", "seite", "zuordnung", "entscheidung", "stand", "zahl", "katnr", "wikibuch",
+            "wikiseite", "wikizahl"}
+
 
 class Katalogablage:
     def __init__(self, ordner: Callable[[], str]) -> None:
         self._ordner = ordner
+        self._vollstaendig: set[str] = set()       # Arten, deren Datei alle Tabellen hat (je Lauf einmal geprüft)
 
     def pfad(self, art: Art) -> Path | None:
         """Die Datei der Art; None ohne Ordner der eigenen Indizes."""
@@ -79,13 +84,25 @@ class Katalogablage:
             v.row_factory = sqlite3.Row
             yield v
 
+    def _tabellen_da(self, pfad: Path) -> bool:
+        with closing(sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=30)) as v:
+            da = {z[0] for z in v.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        return TABELLEN <= da
+
     @contextmanager
     def lesen(self, art: Art) -> Iterator[sqlite3.Connection | None]:
-        """Verbindung nur zum Lesen; None, wenn es die Datei noch nicht gibt."""
+        """Verbindung nur zum Lesen; None, wenn es die Datei noch nicht gibt. Fehlen ihr Tabellen (eine Datei aus einer
+        älteren Fassung, oder eine, die ein Job gerade erst anlegt), legt sie einmal die schreibende Verbindung an;
+        sonst scheiterte jede Abfrage an ihnen (und mit ihr die Prüfung aller fälligen Fassungen)."""
         pfad = self.pfad(art)
         if pfad is None or not pfad.exists():
             yield None
             return
+        if art not in self._vollstaendig:
+            if not self._tabellen_da(pfad):
+                with self.datei(art):
+                    pass
+            self._vollstaendig.add(art)
         with closing(sqlite3.connect(f"file:{pfad}?mode=ro", uri=True, timeout=30)) as v:
             v.row_factory = sqlite3.Row
             yield v

@@ -144,7 +144,12 @@ class Katalogjob(Begleiter):
                 logger.info("Katalog: %s nicht mehr dabei", ", ".join(weg))
         eingereiht = []
         for b in stand.buecher:
-            if gilt(b) and await asyncio.to_thread(self._faellig, b):
+            try:
+                faellig = gilt(b) and await asyncio.to_thread(self._faellig, b)
+            except Exception:  # noqa: BLE001 - ein Buch hält die Runde nicht an, die anderen kommen trotzdem dran
+                logger.exception("Katalog: ob %s fällig ist", b.kennung)
+                continue
+            if faellig:
                 await self._auftraege.einreihen(ART, KatalogEingabe(buch=b.kennung), titel=f"Kategorien ordnen: {b.titel}",
                                                 von="Katalog")
                 eingereiht.append(b.kennung)

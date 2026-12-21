@@ -230,6 +230,14 @@ class Bibliothek:
             return ""
         return ziel.pfad + (f"#{ziel.anker}" if ziel.anker else "")
 
+    def springt(self, kennung: str, pfad: str) -> bool:
+        """Ist der Pfad eine Sprungseite statt eines Artikels? Auch eine, deren Ziel im Buch fehlt (tote Weiterleitung,
+        etwa "Ta" in der Geographie-Wikipedia): auch sie ist kein Artikel. Blockiert (aus einem Thread rufen)."""
+        try:
+            return bool(self.weiterleitung(kennung, pfad))
+        except EintragFehlt:
+            return True
+
     def datei(self, kennung: str, pfad: str) -> bytes | None:
         """Inhalt einer Datei im Buch (etwa die Gliederung einer Dokumentation), ohne Weiterleitungen aufzulösen; fehlt
         sie, nichts. Blockiert (aus einem Thread rufen)."""

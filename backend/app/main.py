@@ -152,7 +152,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     async def artikel_ab(buch: str, stelle: int, anzahl: int) -> tuple[list[str], int]:
         """Die nächsten Artikel eines Buchs in der Reihenfolge der Datei (Steckbriefbilder aller Artikel, WIKI-81)."""
         seite = await asyncio.to_thread(buchseite, bibliothek.archiv(buch), stelle, "vor", anzahl,
-                                        lambda pfad: bool(bibliothek.weiterleitung(buch, pfad)))
+                                        lambda pfad: bibliothek.springt(buch, pfad))
         return [x.pfad for x in seite.eintraege], seite.naechste
 
     grossbilder = Grossbilder(lambda: e().bilder_ordner, lambda: e().bildholer_adresse, lambda: Bildregeln(

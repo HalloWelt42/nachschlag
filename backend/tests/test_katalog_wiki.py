@@ -98,3 +98,18 @@ async def test_wiki_abbruch_laesst_alten_stand_und_urteile_gelten(umgebung, monk
     monkeypatch.setattr(wiki, "TAKT", 100)
     await j._arbeit(Kontext(KENNUNG))
     assert "Rehbock" not in [a.titel for a in abfrage.kategorie(ablage, "enzyklopaedie", "tiere", 0.7, datei).artikel]
+
+
+def test_aeltere_datei_bekommt_beim_lesen_ihre_tabellen(tmp_path: Path):
+    """Eine Datei aus Stufe 1 (ohne die Tabellen der Wikis) scheiterte im Betrieb an "no such table" und hielt damit die
+    Prüfung aller fälligen Fassungen an."""
+    import sqlite3
+    (tmp_path / "katalog").mkdir()
+    v = sqlite3.connect(tmp_path / "katalog" / "anleitung.sqlite")
+    v.execute("CREATE TABLE stand (buch TEXT PRIMARY KEY, buchname TEXT, index_stand TEXT, geruest TEXT, ab INTEGER, fertig INTEGER, seiten INTEGER)")
+    v.commit()
+    v.close()
+    ablage = Katalogablage(lambda: str(tmp_path))
+    assert abfrage.art_stand(ablage, "anleitung", 0.7) is None
+    with ablage.lesen("anleitung") as v:
+        assert v.execute("SELECT count(*) FROM wikizahl").fetchone()[0] == 0
