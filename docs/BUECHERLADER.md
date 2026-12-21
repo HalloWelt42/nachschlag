@@ -60,7 +60,8 @@ Quellenart "Eigener Ordner": ein Ordner auf dem Rechner der App, darin ein Unter
 (Name `<stamm>_<JJJJ-MM>.zim` wie bei den Spiegeln) und je Datei die Prüfsumme daneben (`<datei>.sha256`, erstes Wort).
 Ein anderes Programm legt neue Fassungen hinein, etwa das Buch der Dateiformate (`python -m dateiformate ausliefern`
 im privaten Repo dateiformate, nach `/mnt/data/nachschlag/daten/eigene-buecher/other/`, in der App
-`/app/daten/eigene-buecher`). Der Bücherlader führt diese Bücher wie jedes andere: Abo, Fassungen, Umschalten,
+`/app/daten/eigene-buecher`), und das Buch "Programme und Dienste" aus ServerPulse (Erzeuger `serverpulse`, Aufbau
+wie ein devdocs-Buch, Lesedesign Dokumentation; HELF-531). Der Bücherlader führt diese Bücher wie jedes andere: Abo, Fassungen, Umschalten,
 Rückfall. Geladen wird durch Kopieren (fortsetzbar), geprüft gegen die Prüfsumme daneben; ohne sie lädt nichts.
 
 ## Ablauf beim Laden

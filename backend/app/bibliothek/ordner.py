@@ -24,7 +24,8 @@ logger = logging.getLogger("nachschlag.bibliothek")
 #: Erzeuger und die Grundstruktur ihrer Bücher; erkannt am Anfang der Angabe Scraper
 ERZEUGER: tuple[tuple[str, Art], ...] = (("mwoffliner", "enzyklopaedie"), ("devdocs", "dokumentation"),
                                         ("sotoki", "frage_antwort"), ("fcc2zim", "uebung"), ("warc2zim", "webseite"),
-                                        ("zimit", "webseite"), ("dateiformate", "dateiformat"))
+                                        ("zimit", "webseite"), ("dateiformate", "dateiformat"),
+                                        ("serverpulse", "dokumentation"))
 #: Spiegel von Seiten (warc2zim, zimit), deren Inhalt eine bekannte Art ist: die Quelle (Metadatum Source) entscheidet
 QUELLEN: tuple[tuple[str, Art], ...] = (("php.net/manual", "dokumentation"),)
 #: Bücher ohne Angabe Scraper, deren Art die Kategorie in den Schlagworten (Tags `_category:...`) verrät (WIKI-64)
