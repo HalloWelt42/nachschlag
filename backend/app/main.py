@@ -203,16 +203,17 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     async def stimmen() -> Angebot:
         """Die eigenen Stimmen, die die Vertonung freigibt, und der Katalog des Sprechdienstes, jedes Mal von dort;
         leer: die Vorgabe des Sprechdienstes."""
-        optionen, stand = [Option(wert="", titel="Vorgabe des Sprechdienstes")], []
+        optionen, stand = [Option(wert="", titel="Vorgabe des Sprechdienstes", gruppe="Eingebaut")], []
         try:
             eigene = await stimmenquelle.eigene()
-            optionen += [Option(wert=PRIVAT + s.id, titel=s.name, hinweis="eigene Stimme, für Nachschlag freigegeben") for s in eigene]
+            optionen[:0] = [Option(wert=PRIVAT + s.id, titel=s.name, hinweis="eigene Stimme, für Nachschlag freigegeben", gruppe="Deine Stimmen")
+                            for s in eigene]                       # die eigenen zuerst (Stimmwahl der Vorleseleiste, HELF-537)
             stand.append(f"{len(eigene)} eigene")
         except VerbundFehler as f:
             stand.append(f"Vertonung antwortet nicht: {f.meldung}")
         try:
             katalog = await sprechdienst.katalog()
-            optionen += [Option(wert=s, titel=s, hinweis="Katalog") for s in katalog]
+            optionen += [Option(wert=s, titel=s, hinweis="Katalog", gruppe="Eingebaut") for s in katalog]
             stand.append(f"{len(katalog)} im Katalog")
         except (LeitstellenFehler, NichtBereit) as f:
             stand.append(f"Katalog nicht erreichbar: {f}")

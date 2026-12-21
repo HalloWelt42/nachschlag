@@ -20,6 +20,7 @@ NDJSON = "application/x-ndjson"
 class Vorlesestand(BaseModel):
     da: bool
     grund: str = ""
+    stimme_feld: str = Field("vorlesestimme", description="Einstellung der Vorlesestimme: die Leiste wählt dort die Stimme (HELF-537)")
 
 
 class Vorlesetext(BaseModel):
