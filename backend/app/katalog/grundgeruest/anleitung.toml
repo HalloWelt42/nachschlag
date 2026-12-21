@@ -32,7 +32,7 @@ synonyme = ["Tablet", "Android Tablet", "iPad"]
 kennung = "unterhaltung"
 name = "Unterhaltung"
 symbol = "fa-gamepad"
-synonyme = ["Game Console", "Spielkonsole", "Konsole", "Audio", "Kopfhörer", "Headphones", "Lautsprecher", "TV", "Fernseher", "Media Player"]
+synonyme = ["Game Console", "Spielkonsole", "Spielekonsole", "Spielekonsolen", "Konsole", "Audio", "Kopfhörer", "Headphones", "Lautsprecher", "TV", "Fernseher", "Media Player"]
 
 [[kategorie]]
 kennung = "kameras"
@@ -44,19 +44,19 @@ synonyme = ["Camera", "Kamera", "Digitalkamera"]
 kennung = "haushalt"
 name = "Haushalt"
 symbol = "fa-house"
-synonyme = ["Appliance", "Household", "Haushaltsgerät", "Küche", "Kitchen", "Garten", "Garden"]
+synonyme = ["Appliance", "Household", "Haushaltsgerät", "Haushaltsgeräte", "Küche", "Kitchen", "Garten", "Garden"]
 
 [[kategorie]]
 kennung = "fahrzeuge"
 name = "Fahrzeuge"
 symbol = "fa-car"
-synonyme = ["Vehicle", "Car", "Auto", "Fahrrad", "Bike", "Motorrad"]
+synonyme = ["Vehicle", "Car", "Auto", "PKW", "LKW", "PKW und LKW", "Fahrrad", "Fahrräder", "Bike", "Motorrad", "Boot"]
 
 [[kategorie]]
 kennung = "elektronik"
 name = "Elektronik"
 symbol = "fa-microchip"
-synonyme = ["Electronics", "Elektronik", "Bauteile", "Wearable", "Uhr", "Watch"]
+synonyme = ["Electronics", "Elektronik", "Elektrogeräte", "Bauteile", "Wearable", "Uhr", "Watch", "GPS"]
 
 [[kategorie]]
 kennung = "kleidung"
@@ -68,4 +68,10 @@ synonyme = ["Apparel", "Kleidung", "Schuhe", "Outdoor", "Ausrüstung", "Gear"]
 kennung = "werkzeug"
 name = "Werkzeug und Technik"
 symbol = "fa-screwdriver-wrench"
-synonyme = ["Tools", "Werkzeug", "Technique", "Techniken", "Löten", "Soldering"]
+synonyme = ["Tools", "Werkzeug", "Werkzeuge", "Elektrowerkzeuge", "Technique", "Techniken", "Reparatur-Techniken", "Reparaturtechniken", "Löten", "Soldering", "Nähen"]
+
+[[kategorie]]
+kennung = "medizin"
+name = "Medizin"
+symbol = "fa-stethoscope"
+synonyme = ["Medizinische Geräte", "Medical Device", "Medical", "Klinische Ausstattung"]

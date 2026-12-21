@@ -14,6 +14,37 @@ unter = [
 ]
 
 [[kategorie]]
+kennung = "sprachkern"
+name = "Sprachkern"
+symbol = "fa-cube"
+synonyme = ["Language Reference", "Sprachreferenz", "Reflection", "SPL", "Iterators", "Classes and Objects", "Functions",
+            "Variable handling", "Errors", "Exceptions", "Fehlerbehandlung", "Typen", "Types"]
+
+[[kategorie]]
+kennung = "dateien"
+name = "Dateien und Archive"
+symbol = "fa-folder-open"
+synonyme = ["File System", "Filesystem", "Dateisystem", "Directories", "Verzeichnisse", "Compression", "Kompression", "Zip", "Archive"]
+
+[[kategorie]]
+kennung = "mathematik"
+name = "Mathematik"
+symbol = "fa-square-root-variable"
+synonyme = ["Mathematics", "Math", "BCMath", "GMP", "Random", "Zufallszahlen"]
+
+[[kategorie]]
+kennung = "datum_zeit"
+name = "Datum und Zeit"
+symbol = "fa-clock"
+synonyme = ["Date and Time", "Date/Time", "Datum", "Zeit", "Calendar", "Kalender"]
+
+[[kategorie]]
+kennung = "frameworks"
+name = "Frameworks"
+symbol = "fa-layer-group"
+synonyme = ["Framework", "Yaf", "Bibliotheken", "Libraries"]
+
+[[kategorie]]
 kennung = "web"
 name = "Web"
 symbol = "fa-globe"
@@ -41,7 +72,7 @@ symbol = "fa-server"
 synonyme = ["Betriebssystem", "Operating systems", "Server", "Linux", "Administration", "DevOps"]
 unter = [
   { kennung = "linux", name = "Linux", synonyme = ["Unix", "Shell", "Bash"] },
-  { kennung = "prozesse", name = "Prozesse und Dienste", synonyme = ["Process Control", "Prozesssteuerung", "Dienste"] },
+  { kennung = "prozesse", name = "Prozesse und Dienste", synonyme = ["Process Control", "Prozesssteuerung", "Dienste", "Gearman", "Event", "Events", "Ereignisse"] },
   { kennung = "netzwerk", name = "Netzwerk", synonyme = ["Network", "Networking", "Sockets"] },
   { kennung = "container", name = "Container", synonyme = ["Docker", "Kubernetes"] },
 ]
@@ -71,7 +102,7 @@ unter = [
 kennung = "sicherheit"
 name = "Sicherheit"
 symbol = "fa-shield-halved"
-synonyme = ["Security", "Kryptographie", "Cryptography", "Verschlüsselung"]
+synonyme = ["Security", "Kryptographie", "Cryptography", "Cryptography Extensions", "Verschlüsselung", "Sodium", "OpenSSL", "Hash", "Password Hashing"]
 
 [[kategorie]]
 kennung = "text"

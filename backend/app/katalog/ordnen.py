@@ -1,10 +1,12 @@
 """Einordnen (HELF-541, docs/KATEGORIEN.md): Etiketten einer Seite auf Kategorien des Katalogs ihrer Art.
 
 Ein Etikett ist ein Pfad vom Allgemeinen zum Besonderen. Gesucht wird vom Besonderen her der erste Teil, dessen gefaltete
-Schreibweise ein Name oder Synonym einer Kategorie ist; sicher (1,0), wenn es der besonderste Teil ist, sonst 0,9. Die
-Teile danach wachsen als Unterkategorien darunter (Herkunft `buch`), die Seite steht in der besondersten. Findet sich
-kein Teil, bleibt das Etikett offen (die lokale KI ordnet es später ein); eine Seite ohne eingeordnetes Etikett steht
-in "Ohne Einordnung".
+Schreibweise ein Name oder Synonym einer Kategorie ist; sicher (1,0), wenn es der besonderste Teil ist, sonst 0,9. Trifft
+kein ganzer Teil, darf ein Synonym als Wortfolge in einem Teil stehen ("Grundlegendes JavaScript" bei JavaScript): das
+ist nur ein Vorschlag (0,6, unter der Schwelle). Die Teile danach wachsen als Unterkategorien darunter (Herkunft `buch`),
+die Seite steht in der besondersten; gleiche aufeinanderfolgende Teile (eine Geräteseite und ihre Familie heißen oft
+gleich) zählen einmal. Findet sich nichts, bleibt das Etikett offen (die lokale KI ordnet es später ein); eine Seite
+ohne eingeordnetes Etikett steht in "Ohne Einordnung".
 
 Entscheidungen des Nutzers gelten für das Buch über alle Fassungen: verworfen fällt weg, bestätigt gilt als sicher."""
 
@@ -22,6 +24,10 @@ from .grundgeruest import Vorgabe, grundgeruest
 SICHER = 1.0
 #: ein allgemeinerer Teil des Etiketts traf: die Seite steht darunter, etwas weniger sicher
 ALLGEMEINER = 0.9
+#: ein Synonym steht als Wortfolge in einem Teil: nur ein Vorschlag
+ENTHALTEN = 0.6
+#: so viele Wörter hat ein Synonym höchstens, das als Wortfolge gesucht wird
+WORTFOLGE = 4
 OHNE = "ohne"
 
 
@@ -71,18 +77,32 @@ class Einordner:
             self._bekannt.add(kennung)
         return kennung
 
+    def _enthalten(self, gefaltet: str) -> str | None:
+        """Ein Synonym als Wortfolge im Teil, die längste zuerst."""
+        woerter = gefaltet.split(" ")
+        for n in range(min(WORTFOLGE, len(woerter) - 1), 0, -1):
+            for i in range(len(woerter) - n + 1):
+                folge = " ".join(woerter[i:i + n])
+                if len(folge) >= 4 and (kategorie := self._synonyme.get(folge)):
+                    return kategorie
+        return None
+
     def treffer(self, etikett: Etikett) -> Treffer | None:
         """Die Kategorie eines Etiketts; None, wenn keiner seiner Teile einen Namen oder ein Synonym trifft."""
-        anzeige = " / ".join(etikett)
-        for i in range(len(etikett) - 1, -1, -1):
-            kategorie = self._synonyme.get(falten(etikett[i]))
-            if kategorie is None:
-                continue
-            for teil in etikett[i + 1:]:
-                if falten(teil):
+        teile: list[tuple[str, str]] = []
+        for t in etikett:
+            if (g := falten(t)) and (not teile or teile[-1][1] != g):
+                teile.append((t, g))
+        anzeige = " / ".join(t for t, _g in teile)
+        for weise in ("ganz", "enthalten"):
+            for i in range(len(teile) - 1, -1, -1):
+                kategorie = self._synonyme.get(teile[i][1]) if weise == "ganz" else self._enthalten(teile[i][1])
+                if kategorie is None:
+                    continue
+                for teil, _g in teile[i + 1:]:
                     kategorie = self._wachsen(kategorie, teil)
-            sicherheit = SICHER if i == len(etikett) - 1 else ALLGEMEINER
-            return Treffer(kategorie, sicherheit, "buch", anzeige)
+                sicherheit = ENTHALTEN if weise == "enthalten" else SICHER if i == len(teile) - 1 else ALLGEMEINER
+                return Treffer(kategorie, sicherheit, "buch", anzeige)
         return None
 
     def einordnen(self, buch: str, seiten: list[Seite]) -> int:

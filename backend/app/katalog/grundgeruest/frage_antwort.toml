@@ -5,7 +5,7 @@
 kennung = "bearbeiten"
 name = "Text bearbeiten"
 symbol = "fa-pen"
-synonyme = ["Editing", "Bearbeiten", "cut-copy-paste", "indentation", "Einrücken", "Formatierung", "formatting"]
+synonyme = ["Editing", "Bearbeiten", "folding", "macro", "macros", "undo-redo", "replace", "spell-checking", "cut-copy-paste", "indentation", "Einrücken", "Formatierung", "formatting"]
 unter = [
   { kennung = "suchen_ersetzen", name = "Suchen und Ersetzen", synonyme = ["search", "substitute", "regular-expression", "regex", "Regulärer Ausdruck"] },
   { kennung = "bewegen", name = "Bewegen im Text", synonyme = ["cursor-movement", "cursor-motions", "motions", "navigation"] },
@@ -20,7 +20,7 @@ symbol = "fa-sliders"
 synonyme = ["Konfiguration", "Configuration", "Settings", "Einstellungen", "vimrc", "init.vim", "init.lua"]
 unter = [
   { kennung = "tasten", name = "Tastenbelegung", synonyme = ["key-bindings", "keybindings", "mappings", "Tastenkürzel", "shortcuts"] },
-  { kennung = "aussehen", name = "Aussehen", synonyme = ["colorscheme", "syntax-highlighting", "statusline", "fonts", "Farben"] },
+  { kennung = "aussehen", name = "Aussehen", synonyme = ["colorscheme", "highlight", "syntax-highlighting", "statusline", "fonts", "Farben"] },
   { kennung = "erweiterungen", name = "Erweiterungen", synonyme = ["plugins", "plugin", "plugin-system", "Plugins", "packages"] },
 ]
 
@@ -34,7 +34,7 @@ synonyme = ["Programming", "Skripte", "Scripting", "vimscript", "lua", "function
 kennung = "fenster"
 name = "Fenster und Puffer"
 symbol = "fa-table-columns"
-synonyme = ["buffers", "vim-windows", "tabs", "tab-pages", "Puffer", "Fenster", "Windows"]
+synonyme = ["buffers", "vim-windows", "split", "tabbed-user-interface", "tabs", "tab-pages", "Puffer", "Fenster", "Windows"]
 
 [[kategorie]]
 kennung = "umgebung"
@@ -47,3 +47,9 @@ kennung = "dateien"
 name = "Dateien"
 symbol = "fa-file"
 synonyme = ["files", "filetype", "file-formats", "encoding", "Dateitypen", "save", "Speichern"]
+
+[[kategorie]]
+kennung = "werkzeuge"
+name = "Werkzeuge und Zusammenspiel"
+symbol = "fa-screwdriver-wrench"
+synonyme = ["external-command", "netrw", "vimdiff", "quickfix", "git", "make", "ctags", "tags", "diff", "shell"]
