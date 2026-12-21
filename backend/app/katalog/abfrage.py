@@ -38,7 +38,10 @@ def art_stand(ablage: Katalogablage, art: Art, schwelle: float) -> Katalogart | 
             return None
         vorschlaege = v.execute(f"SELECT count(*) FROM zuordnung z WHERE {_UNSICHER}", (schwelle,)).fetchone()[0]  # noqa: S608
         zuletzt = v.execute("SELECT wert FROM angaben WHERE schluessel='zuletzt'").fetchone()
-        return Katalogart(art=art, artikel=artikel, ohne=_zahl(v, OHNE), vorschlaege=vorschlaege, zuletzt=zuletzt[0] if zuletzt else "")
+        # direkt gezählt, nicht aus `zahl`: die gilt erst, wenn eine Fassung fertig ist, und der Stand soll auch während
+        # des Ordnens stimmen
+        ohne = v.execute("SELECT count(*) FROM zuordnung WHERE kategorie=?", (OHNE,)).fetchone()[0]
+        return Katalogart(art=art, artikel=artikel, ohne=ohne, vorschlaege=vorschlaege, zuletzt=zuletzt[0] if zuletzt else "")
 
 
 def _unter(v: sqlite3.Connection, ober: str, grenze: int | None = None) -> list[Unterkategorie]:
