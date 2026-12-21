@@ -181,6 +181,12 @@
 /* Kästen, die in der Quelle rechts schweben (etwa der Rahmen um einen Stammbaum): hier in eigener Zeile, nie daneben */
 .artikel-text table.rechts { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 1em 0 1.4em; }
 .artikel-text table.rechts > tbody > tr > td { box-shadow: none; padding: var(--a2) var(--a3); }
+/* Gestaltungstabellen der Quelle (eine Zeile ohne Kopfzellen, etwa Text neben einer Abbildung): Zellen untereinander in
+   voller Breite, sonst drückt das Bild den Text auf eine Wortbreite zusammen (HELF-537) */
+.artikel-text table:not(.klade, .aenderungen):has(> tbody > tr:only-child):not(:has(th)) { overflow: visible; font-size: inherit; line-height: inherit; }
+.artikel-text table:not(.klade, .aenderungen):has(> tbody > tr:only-child):not(:has(th)) > tbody,
+.artikel-text table:not(.klade, .aenderungen):has(> tbody > tr:only-child):not(:has(th)) > tbody > tr,
+.artikel-text table:not(.klade, .aenderungen):has(> tbody > tr:only-child):not(:has(th)) > tbody > tr > td { display: block; width: auto; padding: 0; box-shadow: none; }
 
 /* Stammbäume (Vorlage Klade): Äste als Linien an Zellen, nachgezeichnet aus den Linien der Quelle */
 .artikel-text table.klade { display: table; border-collapse: collapse; margin: 0; font-size: var(--klein); line-height: 1.3; }
