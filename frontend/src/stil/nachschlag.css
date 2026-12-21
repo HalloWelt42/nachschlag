@@ -6,6 +6,10 @@
    Seite trägt dafür data-schrift am äußersten Element, display: contents lässt den Aufbau der Schale unberührt */
 .inhalt-stufe { display: contents; }
 
+/* Schale in der Form "kopf" mit Navigationszeile (HELF-537, Entwurf 02 Lesesaal): Kopf und Inhalt in einer Flucht,
+   die Eule klein vor dem Schriftzug */
+:root { --kopf-inhalt-breite: 76rem; --kopf-bild-hoehe: 1.9em; }
+
 /* Lesegröße aus der Grundschrift dort, wo gelesen wird (auf :root gerechnet, folgte sie der Stufe des Inhalts nicht) */
 :root { --lese-zeile: 1.7; --lese-breite: 54em; }       /* breiter als im Entwurf (Nutzer 01.11.2026: "überall zu schmal") */
 .artikel { --lesen: calc(var(--gross) + 2px); }

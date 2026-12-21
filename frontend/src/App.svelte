@@ -37,13 +37,13 @@
   // gegliedert wie in den Entwürfen (WIKI-22): Lesen, Meins, dann App mit der Schnittstelle vor den Teilen des Appkerns
   const bereiche: Bereich[] = [
     { gruppe: "Lesen", schluessel: "start", titel: "Start", symbol: "fa-house", seite: Start, reiter: true, hinweis: "Suchen, stöbern, die Quellen der Bibliothek" },
-    { gruppe: "Lesen", schluessel: "lesen", titel: "Artikel", symbol: "fa-book-open", seite: Lesen, reiter: false, hinweis: "Der zuletzt geöffnete Artikel" },
+    { gruppe: "Lesen", schluessel: "lesen", titel: "Artikel", symbol: "fa-book-open", seite: Lesen, reiter: true, hinweis: "Der zuletzt geöffnete Artikel" },
     { gruppe: "Lesen", schluessel: "suche", titel: "Suche", symbol: "fa-magnifying-glass", seite: Suche, reiter: true, hinweis: "Alle Treffer zu einer Frage" },
     { gruppe: "Lesen", schluessel: "stoebern", titel: "Stöbern", symbol: "fa-shuffle", seite: Stoebern, reiter: false,
       hinweis: "Zufallsfunde, Entdeckungspfad und Blättern wie im Buch" },
-    { gruppe: "Lesen", schluessel: "kategorien", titel: "Kategorien", kurz: "Kategorie", symbol: "fa-shapes", seite: Kategorien, reiter: true,
+    { gruppe: "Lesen", schluessel: "kategorien", titel: "Kategorien", kurz: "Kategorie", symbol: "fa-shapes", seite: Kategorien, reiter: false,
       hinweis: "Die Bücher nach Art: Nachschlagewerke, Dokumentation, Frage und Antwort, Anleitungen" },
-    { gruppe: "Lesen", schluessel: "register", titel: "Register", symbol: "fa-tags", seite: Register, reiter: false,
+    { gruppe: "Lesen", schluessel: "register", titel: "Tags", symbol: "fa-tags", seite: Register, reiter: false,
       hinweis: "Schlagwörter und Autoren der Frage-Antwort-Quellen" },
     { gruppe: "Lesen", schluessel: "medien", titel: "Medien", symbol: "fa-images", seite: Medien, reiter: false,
       hinweis: "Bilder zu einem Begriff aus den Artikeln der Quellen, groß ansehen" },
@@ -55,12 +55,12 @@
       hinweis: "Gemerkte Seiten mit Lesestand, auf allen Geräten", zahl: () => meins.merkzettel.length },
     { gruppe: "Meins", schluessel: "notizen", titel: "Notizen", symbol: "fa-note-sticky", seite: Notizen, reiter: false,
       hinweis: "Notizen und Markierungen an Artikeln und Stellen, auf allen Geräten", zahl: () => meins.notizen.length },
-    { gruppe: "Meins", schluessel: "themen", titel: "Themen", symbol: "fa-layer-group", seite: Themen, reiter: false,
+    { gruppe: "Meins", schluessel: "themen", titel: "Sammlungen", symbol: "fa-layer-group", seite: Themen, reiter: false,
       hinweis: "Eigene Sammlungen von Artikeln aus allen Quellen, in Bereichen", zahl: () => themen.liste.length },
     { gruppe: "Meins", schluessel: "buecher", titel: "Eigene Bücher", kurz: "Bücher", symbol: "fa-book-bookmark", seite: Buecher, reiter: false,
       hinweis: "Themen als Buch (EPUB und PDF): was gerade entsteht und das Regal der fertigen", zahl: () => buecher.regal?.fertig.length ?? 0 },
     { gruppe: "Meins", schluessel: "verlauf", titel: "Verlauf", symbol: "fa-clock-rotate-left", seite: Verlauf, reiter: false, hinweis: "Gelesenes und Gesuchtes, auf allen Geräten" },
-    { gruppe: "App", schluessel: "schnittstelle", titel: "Schnittstelle", symbol: "fa-plug", seite: Schnittstelle, reiter: false,
+    { gruppe: "App", schluessel: "schnittstelle", titel: "API", symbol: "fa-plug", seite: Schnittstelle, reiter: false,
       hinweis: "Alle Wege der Schnittstelle zum Nachlesen und Ausprobieren (für eigene Werkzeuge und andere Apps)" },
   ];
 </script>
@@ -68,5 +68,7 @@
 <!-- die Kopfsuche tritt zurück, solange die Seite ein großes Suchfeld hat (WIKI-90) -->
 {#snippet kopfMitte()}{#if !seitensuche.anzahl}<Suchfeld taste />{/if}{/snippet}
 
-<!-- am Telefon unten: Start, Suche, Kategorie, Katalog, Mehr; Aufträge unter Mehr (WIKI-74) -->
-<Schale {bereiche} {einstellungen} fassung={__APP_FASSUNG__} {kopfMitte} auftraegeReiter={false} />
+<!-- Rechner: Kopf mit Suche, darunter die Bereiche (Lesen als Wörter, Meins und App als Symbole), Fuß des Hauses; der Kopf
+     klappt beim Rollen ein (HELF-537, Entwurf 02 Lesesaal). Telefon: unten Start, Suche, Artikel, Bibliothek, Menü -->
+<Schale {bereiche} {einstellungen} fassung={__APP_FASSUNG__} {kopfMitte} form="kopf" kopfNavigation="zeile" einklappen
+        praegung="schlicht" schriftzug="Nachschlag" marke="/favicon.svg" ansicht={{ schrift: "mittel" }} auftraegeTitel="Jobs" auftraegeReiter={false} />
