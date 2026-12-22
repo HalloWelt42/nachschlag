@@ -55,6 +55,7 @@ class Bucheinbettung(BaseModel):
     form: str = ""
     platz: int | None = None                    # in der Reihe der Bücher, ab 1; ohne: nicht in der Reihe
     lauf: Lauf = ""                             # was die Reihe mit dem Buch gerade tut
+    verschiebbar: bool = False                  # der Fundus nennt die Quelle jedes Buchs der Reihe (ab Fundus 0.43)
     anteil: float | None = None                 # eingebettet, über alle Fassungen der Reihe
     ende: datetime | None = None                # voraussichtlich fertig
 
@@ -179,10 +180,16 @@ class Einbettung:
 
 # --- Regeln, ohne Verbund (getestet für sich) -------------------------------------------------------------------------
 
-def quellen(buecher: list[dict], plaetze: list[dict]) -> dict[str, str]:
-    """Kennung der Quelle im Fundus je Buch: aus `quelle`, sonst über den Rang (= Platz in der Reihenfolge desselben Stands)."""
-    am_platz = {p.get("platz"): p.get("kennung", "") for p in plaetze}
+def quellen(buecher: list[dict], plaetze: list[dict], *, nur_genannte: bool = False) -> dict[str, str]:
+    """Kennung der Quelle im Fundus je Buch: aus `quelle`, sonst über den Rang (= Platz in der Reihenfolge desselben
+    Stands). Der Rang reicht zum Anzeigen; umsortiert wird nur mit `quelle` (`nur_genannte`), so will es der Fundus."""
+    am_platz = {} if nur_genannte else {p.get("platz"): p.get("kennung", "") for p in plaetze}
     return {b["buch"]: q for b in buecher if (q := b.get("quelle") or am_platz.get(b.get("rang")) or "")}
+
+
+def verschiebbar(buecher: list[dict], plaetze: list[dict]) -> bool:
+    """Jedes Buch der Reihe trägt seine Quelle: erst dann lassen sich die Plätze der Bücher sicher tauschen."""
+    return quellen(buecher, plaetze) == quellen(buecher, plaetze, nur_genannte=True)
 
 
 def zusammenfassen(buecher: list[dict], plaetze: list[dict]) -> list[Bucheinbettung]:
@@ -191,6 +198,7 @@ def zusammenfassen(buecher: list[dict], plaetze: list[dict]) -> list[Bucheinbett
     in_reihe = sorted((b for b in buecher if zu_quelle.get(b["buch"]) in je_quelle),
                       key=lambda b: je_quelle[zu_quelle[b["buch"]]].get("platz", 0))
     platz_von = {b["buch"]: i for i, b in enumerate(in_reihe, start=1)}
+    schieben = verschiebbar(buecher, plaetze)
     ergebnis = []
     for b in in_reihe + [b for b in buecher if b["buch"] not in platz_von]:
         p = je_quelle.get(zu_quelle.get(b["buch"], ""), {})
@@ -202,17 +210,20 @@ def zusammenfassen(buecher: list[dict], plaetze: list[dict]) -> list[Bucheinbett
                                speicher="klein" if (ort.get("vektorspeicher") or "").rstrip("/").endswith(KLEIN) else "gross",
                                modell=ort.get("modell", ""), dimension=ort.get("dimension")) if ort else None,
             groesse_bytes=b.get("groesse_bytes"), form=b.get("form", ""), platz=platz_von.get(b["buch"]),
-            lauf=p.get("zustand", ""), anteil=p.get("anteil"), ende=b.get("ende") or p.get("ende")))
+            lauf=p.get("zustand", ""), anteil=p.get("anteil"), ende=b.get("ende") or p.get("ende"),
+            verschiebbar=schieben and b["buch"] in platz_von))
     return ergebnis
 
 
 def umsortieren(buecher: list[dict], plaetze: list[dict], buch: str, wohin: Wohin) -> list[str] | None:
     """Die ganze Reihenfolge nach dem Verschieben, oder None, wenn sich nichts ändert. Die ZIM-Bücher tauschen nur ihre
     Plätze untereinander; jede andere Quelle bleibt auf ihrem."""
+    if not verschiebbar(buecher, plaetze):
+        raise Einbettungsfehler("Der Fundus nennt die Quellen der Bücher noch nicht; umsortieren geht ab Fundus 0.43", 409)
     alle = [p["kennung"] for p in sorted(plaetze, key=lambda p: p.get("platz", 0))]
-    zim = set(quellen(buecher, plaetze).values())
+    zim = set(quellen(buecher, plaetze, nur_genannte=True).values())
     reihe = [k for k in alle if k in zim]
-    eigene = quellen(buecher, plaetze).get(buch)
+    eigene = quellen(buecher, plaetze, nur_genannte=True).get(buch)
     if eigene not in reihe:
         raise Einbettungsfehler("Das Buch steht nicht in der Reihe; erst einschalten", 409)
     i = reihe.index(eigene)

@@ -154,12 +154,13 @@
             {/each}
           </ol>
           <div class="bed-knoepfe">
-            <button class="knopf still" type="button" title="An den Anfang der Reihe" disabled={laedt || e.platz === 1} onclick={() => schieben("vorn")}><i class="fa-solid fa-angles-up"></i>Nach vorn</button>
-            <button class="knopf still" type="button" title="Einen Platz nach vorn" disabled={laedt || e.platz === 1} onclick={() => schieben("vor")}><i class="fa-solid fa-angle-up"></i>Vor</button>
-            <button class="knopf still" type="button" title="Einen Platz nach hinten" disabled={laedt || e.platz === plaetze.length} onclick={() => schieben("zurueck")}><i class="fa-solid fa-angle-down"></i>Zurück</button>
-            <button class="knopf still" type="button" title="Ans Ende der Reihe" disabled={laedt || e.platz === plaetze.length} onclick={() => schieben("ende")}><i class="fa-solid fa-angles-down"></i>Ans Ende</button>
+            <button class="knopf still" type="button" title="An den Anfang der Reihe" disabled={laedt || !e.verschiebbar || e.platz === 1} onclick={() => schieben("vorn")}><i class="fa-solid fa-angles-up"></i>Nach vorn</button>
+            <button class="knopf still" type="button" title="Einen Platz nach vorn" disabled={laedt || !e.verschiebbar || e.platz === 1} onclick={() => schieben("vor")}><i class="fa-solid fa-angle-up"></i>Vor</button>
+            <button class="knopf still" type="button" title="Einen Platz nach hinten" disabled={laedt || !e.verschiebbar || e.platz === plaetze.length} onclick={() => schieben("zurueck")}><i class="fa-solid fa-angle-down"></i>Zurück</button>
+            <button class="knopf still" type="button" title="Ans Ende der Reihe" disabled={laedt || !e.verschiebbar || e.platz === plaetze.length} onclick={() => schieben("ende")}><i class="fa-solid fa-angles-down"></i>Ans Ende</button>
           </div>
-          <span class="bed-hinweis">Die anderen Quellen des Fundus stehen in seinem Steuerstand.</span>
+          <span class="bed-hinweis">{e.verschiebbar ? "" : "Umsortieren geht, sobald der Fundus die Quellen der Bücher nennt. "}Die anderen
+            Quellen des Fundus stehen in seinem Steuerstand.</span>
         {/if}
         {#if fehler}<p class="fehlertext">{fehler}</p>{/if}
       </div>

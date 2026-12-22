@@ -62,7 +62,8 @@ class Fundus:
 
     def _liste(self) -> dict:
         rang = {p["kennung"]: p["platz"] for p in self._plaetze()}
-        buecher = [dict(b, rang=rang.get(self.quelle.get(b["buch"], "")), ende=None) for b in self.buecher]
+        buecher = [dict(b, rang=rang.get(self.quelle.get(b["buch"], "")), quelle=self.quelle.get(b["buch"], ""), ende=None)
+                   for b in self.buecher]
         return {"stand": datetime.now(UTC).isoformat(), "bibliothek": True, "buecher": buecher}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:

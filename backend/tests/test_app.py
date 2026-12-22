@@ -40,7 +40,8 @@ REIHENFOLGE = {"stand": "2026-12-22T05:00:00+00:00", "plaetze": [
     {"platz": 1, "kennung": "q-doku", "zustand": "fertig", "anteil": 1.0},
     {"platz": 2, "kennung": "q-web", "zustand": "fertig", "anteil": 1.0},
     {"platz": 3, "kennung": "q-probe", "zustand": "wartet", "anteil": 0.5}]}
-ZIMBUECHER["buecher"][0]["rang"], ZIMBUECHER["buecher"][1]["rang"] = 3, 1
+ZIMBUECHER["buecher"][0].update(rang=3, quelle="q-probe")
+ZIMBUECHER["buecher"][1].update(rang=1, quelle="q-doku")
 
 #: Treffer je Sammlung, in der Folge des Fundus
 TREFFER = {

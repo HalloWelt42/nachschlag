@@ -16,6 +16,7 @@ export interface Bucheinbettung {
   ort: { sammlung: string; collection: string; speicher: "gross" | "klein"; modell: string; dimension: number | null } | null;
   groesse_bytes: number | null; form: string; platz: number | null;
   lauf: "rechnet" | "wartet" | "zurueckgestellt" | "fertig" | "angehalten" | ""; anteil: number | null; ende: string | null;
+  verschiebbar: boolean;
 }
 export interface Einbettungsstand { eingestellt: boolean; erreichbar: boolean; meldung: string; buecher: Bucheinbettung[] }
 export interface Vorschau {
