@@ -1372,7 +1372,12 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 
 /* ===== Bibliothek: Meine Bücher, Katalog, Fassungen und Laden (WIKI-57, Entwürfe bibliothek.html, katalog.html, fassungen.html) ===== */
 /* seitlicher Innenabstand des Rollfelds, damit der stehende Kopf des Katalogs bis an dessen Ränder reicht (Telefon: ohne) */
-.bib-seite { --bib-rand: 16px; container: bibseite / inline-size; }
+/* Den Container trägt das Rollfeld: .bib-seite ist display: contents (Schriftstufe) und hat keinen eigenen Kasten, ein
+   Container dort griff nie. Am Rechner hat das Rollfeld eine feste Höhe (die Angaben messen sich daran), am Telefon rollt
+   die Seite selbst, dort zählt nur die Breite. */
+.bib-seite { --bib-rand: 16px; }
+.bib-seite > .rollfeld { container: bibseite / size; }
+.mobil .bib-seite > .rollfeld { container-type: inline-size; }
 .mobil .bib-seite { --bib-rand: 0px; }
 .bib-reiter { padding: 0 var(--a5) var(--a2); }
 /* Abstand oben nur bei Reitern ohne stehenden Kopf; der Katalog hat seinen Seitenkopf mit eigenem Abstand (WIKI-63) */
@@ -1429,6 +1434,31 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .bibliothek .detail .werte dd { margin: 0; }
 .bibliothek .detail .werte dd + dt { margin-top: var(--a2); }
 .bibliothek .detail .rand-titel { margin-top: var(--a3); }
+/* Bedeutungssuche in den Angaben (HELF-542 Stufe 6, Entwurf 03): Schalter, Stand, Folgen vor dem Wechsel, Reihe der Bücher.
+   Haften die Angaben neben der Liste, rollen sie für sich (sie sind oft höher als das Fenster). Darunter stehen sie unter
+   der Liste und rollen mit der Seite. */
+@container bibseite (width >= 48rem) {
+  .bibliothek .detail { max-height: calc(100cqh - 2 * var(--a4)); overflow-y: auto; }
+}
+.bed { display: flex; flex-direction: column; gap: var(--a2); }
+.bed-zeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--a2); }
+.bed-zeile .fehlt { color: var(--warn); } .bed-zeile .fehlt i { margin-right: 4px; }
+.bed .zahl { font-family: var(--schrift-zahl); }
+.bed-balken { height: 4px; border-radius: 2px; background: var(--flaeche-2); overflow: hidden; }
+.bed-balken > span { display: block; height: 100%; background: var(--gut); }
+.bed .werte { margin-top: 0; }
+.bed-reihe { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bed-reihe li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: var(--a2); align-items: baseline; padding: 3px var(--a2); border-radius: var(--r1); }
+.bed-reihe li.dieses { background: var(--flaeche-2); }
+.bed-reihe .nr { font-family: var(--schrift-zahl); color: var(--text-3); text-align: right; }
+.bed-reihe .st { font-family: var(--schrift-zahl); color: var(--text-3); font-size: var(--marke); white-space: nowrap; }
+.bed-knoepfe { display: flex; flex-wrap: wrap; gap: var(--a1); }
+.bed-folgen { display: flex; flex-direction: column; gap: var(--a2); padding: var(--a3); border-radius: var(--r1); background: var(--flaeche-2); }
+.bed-folgen ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.bibliothek .detail .bed-folgen .werte { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px var(--a3); margin: 0; }
+.bibliothek .detail .bed-folgen .werte dd + dt { margin-top: 0; }
+.bed-folgen .werte dd { font-family: var(--schrift-zahl); overflow-wrap: anywhere; }
+.bed-hinweis { font-size: var(--marke); color: var(--text-3); }
 .merkmale { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--a1); }
 .merkmale li { display: flex; flex-wrap: wrap; gap: 0 var(--a2); align-items: baseline; }
 .merkmale li > i { color: var(--gut); width: 1rem; }
@@ -1446,7 +1476,7 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
   .b-zahl, .b-abo { text-align: left; }
   .b-zahl::before { content: attr(data-k) " "; color: var(--text-3); font-family: var(--schrift); }
 }
-@container bibseite (max-width: 62rem) {
+@container bibseite (width < 48rem) {  /* Telefon und schmale Fenster: Angaben unter der Liste */
   .bibliothek .liste-detail.mit-detail { grid-template-columns: minmax(0, 1fr); }
   .bibliothek .detail { position: static; padding: var(--a4); border-radius: var(--r1); background: var(--flaeche); }
 }

@@ -18,6 +18,8 @@
   import Ladebalken from "./Ladebalken.svelte";
   import Sprachmarke from "./Sprachmarke.svelte";
   import Buchzeichen from "./Buchzeichen.svelte";
+  import BedeutungAngaben from "./BedeutungAngaben.svelte";
+  import { bedeutungLabel, einbettungLaden } from "../lib/einbettung.svelte";
 
   const ART = ART_NAME;
 
@@ -40,7 +42,7 @@
   let loeschen = $state("");                         // Kennung des Buchs, dessen Löschen gerade gefragt wird
   let gemeldet = $state("");
   let gewaehlt = $state("");
-  onMount(() => void buchlabelsLaden());                         // Kennung des Buchs, dessen Angaben daneben stehen
+  onMount(() => { void buchlabelsLaden(); void einbettungLaden(); });                         // Kennung des Buchs, dessen Angaben daneben stehen
   const gewaehltesBuch = $derived(bibliothek.buecher.find((b) => b.kennung === gewaehlt));
 
   interface Merkmal { name: string; symbol: string; an: boolean; hinweis: string }
@@ -53,6 +55,8 @@
       { name: "Titel", symbol: "fa-heading", an: b.faehigkeiten.titelindex, hinweis: b.faehigkeiten.titelindex ? "Vorschläge beim Tippen" : "kein Titelindex" },
       { name: "Bilder", symbol: "fa-image", an: b.faehigkeiten.bilder, hinweis: b.faehigkeiten.bilder ? "Bilder im Buch" : "ohne Bilder" },
       ...((g) => (g ? [{ name: g.name, symbol: "fa-expand", an: true, hinweis: g.hinweis }] : []))(bilderLabel(b.kennung)),
+      // Bedeutungssuche im Fundus (HELF-542): eingebettet, Anteil, wartet, ruht oder fehlt
+      ...((l) => (l ? [{ name: l.name, symbol: l.an ? "fa-circle-nodes" : "fa-minus", an: l.an, hinweis: l.hinweis }] : []))(bedeutungLabel(b.kennung)),
     ];
   }
 
@@ -138,6 +142,7 @@
       <button class="rund" type="button" title="Schließen" aria-label="Schließen" onclick={() => (gewaehlt = "")}><i class="fa-solid fa-xmark"></i></button></div>
     <p class="leise">{b.beschreibung || ART[b.art]}</p>
     <code class="b-datei">{b.kennung}.zim</code>
+    <BedeutungAngaben kennung={b.kennung} />
     <dl class="werte">
       <dt>Artikel</dt><dd>{zahl(b.artikel)}</dd>
       <dt>Einträge</dt><dd>{zahl(b.eintraege)}</dd>

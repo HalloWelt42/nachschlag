@@ -97,6 +97,14 @@ fehlenden Feldern (Schlagwörter, Stimmen, Autoren, Rubriken).
     Nachbewertung; ist der Nachbewerter kalt oder fällt er aus, liefert der Fundus nach höchstens 3 s die hybride Folge
     ohne ihn, dann gilt die Nähe der Bedeutung. Weil die Suche länger braucht, kommen die Bedeutungstreffer meist nach
     denen aus dem Index (Warten 1,5 s, Nachliefern bis 30 s).
+    Bedient wird die Einbettung aus der Bibliothek (HELF-542, Stufe 6, Entwurf 03): jedes Buch trägt das Label
+    "Bedeutung" (eingebettet, Anteil, wartet, ruht oder fehlt), seine Angaben den Abschnitt "Bedeutungssuche" mit dem
+    Schalter An, Ruht, Aus, dem Stand der Fassung und der Reihe der Bücher. Die Wege unter `/api/v1/einbettung` lesen mit
+    dem Schlüssel der App und schalten im Auftrag der angemeldeten Person (ihre Sitzung geht zum Fundus mit). Vor jedem
+    Wechsel stehen die Folgen aus der Vorschau des Fundus da; was Eingebettetes entfernt, löst erst Gedrückthalten aus,
+    mit dem einmaligen Zeichen der Vorschau. Umsortiert werden nur die Plätze der Bücher untereinander, die übrigen
+    Quellen des Fundus bleiben auf ihren. Der Probebetrieb stellt den Fundus dafür nach (`fundus_nachbau.py`, Adresse
+    `https://fundus.probe`).
 15. **Fehlertoleranz (der Rechner des Index-Dienstes kann ein Laptop mit WLAN sein):** Der Index-Dienst hält seinen Fortschritt in der Indexdatei fest
     (Stand nach je einem Stapel Seiten) und macht nach Abbruch, Ruhezustand oder Netzwechsel dort weiter. Lesefehler
     über die Freigabe: anhalten, Freigabe neu einhängen, mit wachsendem Abstand erneut versuchen; der Auftrag zeigt

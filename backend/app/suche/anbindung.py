@@ -92,6 +92,10 @@ class Bedeutungsanbindung(Begleiter):
         if self._abgeglichen:
             self._anstoss.set()
 
+    def anstossen(self) -> None:
+        """Bald neu abgleichen, etwa nachdem ein Buch im Fundus geschaltet wurde."""
+        self._anstoss.set()
+
     async def stoppen(self) -> None:
         if self._aufgabe:
             self._aufgabe.cancel()

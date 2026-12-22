@@ -19,6 +19,7 @@ from pathlib import Path
 import httpx
 
 from ablage_nachbau import Ablage
+from fundus_nachbau import Fundus
 from app.fassung import WURZEL
 from app.main import app_bauen
 
@@ -26,6 +27,12 @@ KONTO = {"id": "1", "name": "probe", "rolle": "mitglied", "aktiv": True}
 SITZUNG = "probe-sitzung"
 #: Ablage der nachgestellten Kellerwolke (nur im Speicher, weg nach dem Neustart)
 ABLAGE = Ablage()
+#: Fundus mit Büchern und Reihenfolge (HELF-542); angebunden, sobald die Einstellung Fundus https://fundus.probe nennt
+FUNDUS = Fundus()
+
+
+def netz(request: httpx.Request) -> httpx.Response:
+    return FUNDUS(request) if request.url.host == "fundus.probe" else kellerwolke(request)
 
 
 def kellerwolke(request: httpx.Request) -> httpx.Response:
@@ -50,4 +57,4 @@ def kellerwolke(request: httpx.Request) -> httpx.Response:
 
 daten = Path(os.environ.get("NACHSCHLAG_DATEN") or WURZEL / "daten-probe")
 # der Bücherlader liest das echte Verzeichnis der Bücher (laden nur, was man im Probebetrieb abonniert)
-app = app_bauen(daten, transport=httpx.MockTransport(kellerwolke), lader_transport=httpx.AsyncHTTPTransport())
+app = app_bauen(daten, transport=httpx.MockTransport(netz), lader_transport=httpx.AsyncHTTPTransport())

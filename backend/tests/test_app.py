@@ -35,6 +35,13 @@ ZIMBUECHER = {"stand": "2026-12-22T05:00:00+00:00", "bibliothek": True, "buecher
     {"buch": "probespiegel_en_all", "zustand": "aus", "ort": _ort("spiegel", "zim:probespiegel_en_all/")},
     {"buch": "leer_de_all", "zustand": "an", "ort": None}]}
 
+#: Reihenfolge der Einbettung: die Doku vor dem Lexikon, dazwischen eine andere Quelle (Rang wie Platz)
+REIHENFOLGE = {"stand": "2026-12-22T05:00:00+00:00", "plaetze": [
+    {"platz": 1, "kennung": "q-doku", "zustand": "fertig", "anteil": 1.0},
+    {"platz": 2, "kennung": "q-web", "zustand": "fertig", "anteil": 1.0},
+    {"platz": 3, "kennung": "q-probe", "zustand": "wartet", "anteil": 0.5}]}
+ZIMBUECHER["buecher"][0]["rang"], ZIMBUECHER["buecher"][1]["rang"] = 3, 1
+
 #: Treffer je Sammlung, in der Folge des Fundus
 TREFFER = {
     "probe": [{"herkunft": "wikipedia:de/Kreuzfuchs", "titel": "Probe > Kreuzfuchs > Kreuzfuchs", "ueberschrift": "Kreuzfuchs",
@@ -50,9 +57,24 @@ class Fundus:
     suchanfragen = 0
     zuletzt: dict = {}
 
+    def __init__(self) -> None:
+        self.geschaltet: list[tuple] = []          # Schalten und Umsortieren: Methode, Pfad, Sitzung, Inhalt
+
     async def __call__(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "GET" and request.url.path == "/api/v1/zimbuecher":
+        pfad = request.url.path
+        if request.method == "GET" and pfad == "/api/v1/zimbuecher":
             return httpx.Response(200, json=ZIMBUECHER)
+        if request.method == "GET" and pfad == "/api/v1/einbettung/reihenfolge":
+            return httpx.Response(200, json=REIHENFOLGE)
+        if pfad.startswith(("/api/v1/zimbuecher/", "/api/v1/einbettung/")):
+            self.geschaltet.append((request.method, pfad, request.headers.get("x-kellerwolke-sitzung"),
+                                    json.loads(request.content or b"null")))
+            if pfad.endswith("/vorschau"):
+                return httpx.Response(200, json={"buch": "probe_de_all", "titel": "Probe", "bisher": "an", "zustand": "aus",
+                                                 "folgen": ["Alles Eingebettete wird gelöscht."], "bestaetigung": "z1"})
+            if request.method == "PUT" and pfad == "/api/v1/zimbuecher/probe_de_all" and not json.loads(request.content)["bestaetigung"]:
+                return httpx.Response(409, json={"detail": "Ausschalten nur mit dem Zeichen aus der Vorschau"})
+            return httpx.Response(200, json={})
         self.suchanfragen += 1
         await asyncio.sleep(self.schlaeft)
         frage = json.loads(request.content)
@@ -991,3 +1013,24 @@ def test_leitbild_ohne_zeichen():
              b'<img src="punkt.png" width="12"><img src="./_assets_/a/fuchs.png" width="220" height="160"><img src="b.png">')
     assert leitbild(seite) == "./_assets_/a/fuchs.png"
     assert leitbild(b"<p>ohne Bild</p>") == ""
+
+
+async def test_einbettung_lesen_und_schalten(nachschlag):
+    """HELF-542 Stufe 6: Stand je Buch aus dem Fundus; Vorschau, Schalten und Umsortieren gehen im Auftrag der Person
+    (ihre Sitzung geht mit), Ausschalten ohne Zeichen lehnt der Fundus ab."""
+    c, geruest, fundus = nachschlag
+    assert not (await c.get("/api/v1/einbettung")).json()["erreichbar"]
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS})
+    stand = (await c.get("/api/v1/einbettung")).json()
+    assert stand["erreichbar"] and [(b["buch"], b["platz"]) for b in stand["buecher"]][:2] == [
+        ("probedoku_en_php", 1), ("probe_de_all", 2)]
+
+    v = (await c.post("/api/v1/einbettung/probe_de_all/vorschau", json={"zustand": "aus"})).json()
+    assert v["bestaetigung"] == "z1" and v["folgen"]
+    abgelehnt = await c.put("/api/v1/einbettung/probe_de_all", json={"zustand": "aus"})
+    assert abgelehnt.status_code == 409 and "Zeichen" in abgelehnt.json()["detail"]
+    assert (await c.put("/api/v1/einbettung/probe_de_all", json={"zustand": "aus", "bestaetigung": "z1"})).status_code == 200
+    assert (await c.post("/api/v1/einbettung/probe_de_all/verschieben", json={"wohin": "vorn"})).status_code == 200
+    sitzung = c.headers["X-Kellerwolke-Sitzung"]
+    assert fundus.geschaltet[-1] == ("PUT", "/api/v1/einbettung/reihenfolge", sitzung, {"kennungen": ["q-probe", "q-web", "q-doku"]})
+    assert all(s == sitzung for _, _, s, _ in fundus.geschaltet)

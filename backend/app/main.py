@@ -88,6 +88,8 @@ from .modell.suche import Suchregeln
 from .suche import Suche
 from .suche.dienst import durchsuchbar
 from .suche.anbindung import Bedeutungsanbindung
+from .suche.einbettung import Einbettung
+from .suche.einbettung_api import router as einbettung_router
 from .vorgaben import Vorgaben
 from .suche.bedeutung import FundusBedeutung
 
@@ -122,6 +124,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
             await anbindung.abgleichen()
 
     geruest.einstellungen.bei_aenderung(fundus_geaendert)
+    einbettung = Einbettung(lambda: geruest.verbund, lambda: e().fundus_adresse, anbindung.anstossen)   # Stufe 6
     bedeutung = FundusBedeutung(lambda: geruest.verbund, lambda: e().fundus_adresse, anbindung.orte,
                                 lambda: e().bedeutung_nachbewerten)
     eigen = Eigenindizes(lambda: e().eigenindex_ordner)
@@ -336,6 +339,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     app.include_router(katalog_router(geruest, katalog, bibliothek, geruest.auftraege, lambda: e().katalog_an,
                                       lambda: e().katalog_schwelle, kategorienablage.datei))
     app.include_router(bilder_router(geruest, grossbilder))
+    app.include_router(einbettung_router(geruest, einbettung))
     app.include_router(indexdienst_router([indexauftraege, kategorienauftraege]))   # nur mit dem Schlüssel des Index-Dienstes
     # unter /lesen trägt der Weg Pfade aus Büchern, oft mit Punkt (function.array-map.php): immer eine Seite
     geruest.oberflaeche_ausliefern(app, seiten=["lesen"])
