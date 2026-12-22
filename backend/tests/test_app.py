@@ -25,15 +25,18 @@ class Fundus:
     """Antwortet wie der Fundus; `schlaeft` lässt ihn zu spät antworten, `suchanfragen` zählt die Suchen."""
     schlaeft = 0.0
     suchanfragen = 0
+    zuletzt: dict = {}
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         self.suchanfragen += 1
         await asyncio.sleep(self.schlaeft)
         frage = json.loads(request.content)
-        assert frage["art"] == "bedeutung" and frage["sammlungen"] == ["probe"]
-        return httpx.Response(200, json={"nur_woertlich": False, "volltext": False, "treffer": [
+        self.zuletzt = frage
+        assert frage["art"] == "beides" and frage["hybrid"] is True and frage["sammlungen"] == ["probe"]
+        return httpx.Response(200, json={"nur_woertlich": False, "volltext": False, "nachbewertet": frage["nachbewerten"], "treffer": [
             {"herkunft": "wikipedia:de/Kreuzfuchs", "titel": "Probe > Kreuzfuchs > Kreuzfuchs", "ueberschrift": "Kreuzfuchs",
-             "text": "Der Kreuzfuchs ist eine Farbform des Rotfuchses.", "dicht": 0.81},
+             "text": "Der Kreuzfuchs ist eine Farbform des Rotfuchses.", "dicht": 0.81,
+             "passung": 0.93 if frage["nachbewerten"] else None},
             {"herkunft": "anderswo:Seite", "titel": "Fremd", "dicht": 0.9}]})
 
 
@@ -227,7 +230,7 @@ async def test_suche_nur_im_index(nachschlag):
 
 
 async def test_suche_mit_bedeutung(nachschlag):
-    c, geruest, _ = nachschlag
+    c, geruest, fundus = nachschlag
     await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "fundus_sammlung": "probe",
                                          "bedeutung_buch": "probe_de_all_2026-01"})
     s = (await c.get("/api/v1/suche", params={"frage": "Farbform"})).json()
@@ -236,6 +239,10 @@ async def test_suche_mit_bedeutung(nachschlag):
     assert set(kreuz["wege"]) == {"bedeutung", "index"}
     assert s["beste_stelle"]["pfad"] == "Kreuzfuchs"
     assert all(t["pfad"] != "Seite" for t in s["treffer"])                             # fremde Herkunft bleibt draußen
+    assert fundus.zuletzt["nachbewerten"] is True                                     # HELF-542: Vorgabe an
+    await geruest.einstellungen.aendern({"bedeutung_nachbewerten": False})
+    await c.get("/api/v1/suche", params={"frage": "Rotfuchs Farbe"})
+    assert fundus.zuletzt["nachbewerten"] is False
 
 
 async def test_suche_wartet_nicht_auf_langsame_bedeutung(nachschlag):

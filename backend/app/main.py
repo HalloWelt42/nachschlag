@@ -118,7 +118,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
                                     lambda: e().bedeutung_buch, buchkennungen, bibliothek.juengste_fassung)
     geruest.begleiter_anmelden(anbindung)
     bedeutung = FundusBedeutung(lambda: geruest.verbund, lambda: e().fundus_adresse, anbindung.sammlung,
-                                lambda: e().fundus_vorsilbe)
+                                lambda: e().fundus_vorsilbe, lambda: e().bedeutung_nachbewerten)
     eigen = Eigenindizes(lambda: e().eigenindex_ordner)
     quellen = Quellenarchiv(geruest.db, bibliothek, lambda b: durchsuchbar(b, eigen))   # Archiv der Quellen (WIKI-46)
     geruest.begleiter_anmelden(quellen)

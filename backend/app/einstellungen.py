@@ -196,6 +196,11 @@ class AppEinstellungen(Grundeinstellungen):
     bedeutung_buch: str = Field("", title="Quelle der Bedeutungssuche", json_schema_extra=SUCHE,
                                 description="Die Quelle, zu der die Sammlung gehört; ihre Treffer öffnen dort. Nach dem "
                                             "Umschalten auf eine neue Fassung gilt die neue.")
+    bedeutung_nachbewerten: bool = Field(True, title="Nachbewerten", json_schema_extra=SUCHE,
+                                         description="Ein Nachbewerter ordnet die Treffer der Bedeutungssuche neu: deutlich "
+                                                     "treffender (gemessen fünf statt vier von zehn Fragen mit der Antwort "
+                                                     "unter den ersten fünf), aber rund drei statt einer Sekunde. Die "
+                                                     "Treffer kommen dann meist nach denen aus dem Index.")
     bedeutung_warten_s: float = Field(1.5, ge=0.2, le=10, title="Warten auf die Bedeutungssuche",
                                       json_schema_extra={**SUCHE, "schritt": 0.1, "einheit": "Sekunden"},
                                       description="Danach kommen die Treffer aus dem Index allein; die Bedeutungssuche "

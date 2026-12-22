@@ -88,6 +88,12 @@ fehlenden Feldern (Schlagwörter, Stimmen, Autoren, Rubriken).
     Sammlung bekommen (heute nur ein Buch); der eigene Index liefert dafür die Textabschnitte (Abschnitt, Text, Pfad),
     damit Vektoren später ohne neues Lesen der Bücher entstehen. Index und Register arbeiten immer ohne Vektoren; fehlt
     die Sammlung oder antwortet der Fundus nicht, sucht das Buch ohne sie und sagt das (Rückmeldung je Buch).
+    Seit HELF-542 fragt Nachschlag den Fundus hybrid (Bedeutung und Wörter) und lässt die Kandidaten nachbewerten
+    (Einstellung "Nachbewerten", Vorgabe an). Gemessen an 80 Fragen gegen die deutsche Wikipedia: Recall@5 0,66 statt
+    0,55, MRR 0,52 statt 0,43, im Mittel rund 2,9 statt 0,8 s. Die Passung eines Treffers ist der Wert der
+    Nachbewertung; ist der Nachbewerter kalt oder fällt er aus, liefert der Fundus nach höchstens 3 s die hybride Folge
+    ohne ihn, dann gilt die Nähe der Bedeutung. Weil die Suche länger braucht, kommen die Bedeutungstreffer meist nach
+    denen aus dem Index (Warten 1,5 s, Nachliefern bis 30 s).
 15. **Fehlertoleranz (der Rechner des Index-Dienstes kann ein Laptop mit WLAN sein):** Der Index-Dienst hält seinen Fortschritt in der Indexdatei fest
     (Stand nach je einem Stapel Seiten) und macht nach Abbruch, Ruhezustand oder Netzwechsel dort weiter. Lesefehler
     über die Freigabe: anhalten, Freigabe neu einhängen, mit wachsendem Abstand erneut versuchen; der Auftrag zeigt
