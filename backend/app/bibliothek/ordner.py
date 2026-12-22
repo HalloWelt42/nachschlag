@@ -262,6 +262,12 @@ class Bibliothek:
         passende = [b.kennung for b in (await self.stand()).buecher if STAND.sub("", b.kennung) == stamm]
         return max(passende, default=kennung) if stamm != kennung else kennung
 
+    async def kennung_zum_buch(self, buch: str) -> str:
+        """Kennung der jüngsten Fassung zum Dateinamen ohne Stand (`wikipedia_de_all_maxi`, so nennt der Fundus seine
+        Bücher, HELF-542); keine: leer."""
+        passende = [b.kennung for b in (await self.stand()).buecher if STAND.sub("", b.kennung) == buch]
+        return max(passende, default="")
+
     async def kennung_von(self, name: str) -> str:
         """Kennung der jüngsten Datei zu einem Namen (nach einer neuen Fassung die neue); keine: leer."""
         passende = [b for b in (await self.stand()).buecher if b.name == name]

@@ -1,5 +1,5 @@
-"""WIKI-56: die Bedeutungssuche bindet sich selbst an, solange in den Einstellungen nichts gewählt ist (Sammlung mit der
-Lexikon-Quelle des Fundus, Buch, dessen Datei der Fundus einliest); Gewähltes geht immer vor."""
+"""HELF-542: die Bedeutungssuche kennt ihre Bücher aus der Bücherliste des Fundus. Durchsuchbar ist ein Buch mit Ort, das
+nicht aus ist und das Nachschlag selbst hat (über den Dateinamen ohne Datum, jüngste Fassung)."""
 
 import asyncio
 
@@ -7,16 +7,24 @@ import httpx
 
 from appkern.verbund import VerbundFehler
 
-from app.suche.anbindung import Bedeutungsanbindung
+from app.suche.anbindung import Bedeutungsanbindung, Buchort
 
-SAMMLUNGEN = {"eintraege": [
-    {"sammlung": {"kennung": "s-wiki", "name": "Wikipedia (Deutsch)", "dokumente": 5}, "quellen": [{"art": "lexikon"}]},
-    {"sammlung": {"kennung": "s-notizen", "name": "Notizen", "dokumente": 3}, "quellen": [{"art": "ordner"}]}]}
+
+def ort(sammlung: str, vorsilbe: str) -> dict:
+    return {"sammlung": sammlung, "vorsilbe": vorsilbe}
+
+
+BUECHER = {"buecher": [
+    {"buch": "wikipedia_de_all_maxi", "zustand": "an", "ort": ort("s-wiki", "wikipedia:de/")},
+    {"buch": "devdocs_en_php", "zustand": "ruht", "ort": ort("s-php", "zim:devdocs_en_php/")},     # ruht: bleibt durchsuchbar
+    {"buch": "klexikon_de_all_maxi", "zustand": "aus", "ort": ort("s-klex", "zim:klexikon_de_all_maxi/")},
+    {"buch": "fremd_de_all", "zustand": "an", "ort": ort("s-fremd", "zim:fremd_de_all/")},       # hat Nachschlag nicht
+    {"buch": "wikibooks_de_all_maxi", "zustand": "an", "ort": None},                            # noch nichts eingebettet
+    {"buch": "wikiversity_de_all_maxi", "zustand": "an", "ort": ort("s-uni", "")}]}              # ohne Vorsilbe: unklar
 
 
 class Fundus:
-    """Nachgestellter Verbund zum Fundus: antwortet wie dessen Wege, oder ist weg; `zoegern` hält die Liste der
-    Sammlungen auf (der echte Fundus braucht dafür bisweilen eine halbe Minute)."""
+    """Nachgestellter Verbund zum Fundus: antwortet wie dessen Wege, oder ist weg; `zoegern` hält die Liste auf."""
 
     def __init__(self) -> None:
         self.da = True
@@ -27,44 +35,44 @@ class Fundus:
     async def anfrage(self, methode: str, adresse: str, pfad: str, **art) -> httpx.Response:
         if not self.da:
             raise VerbundFehler("Fundus nicht erreichbar")
-        if pfad == "/api/v1/sammlungen":
+        if pfad == "/api/v1/zimbuecher":
             self.listen += 1
             await self.zoegern.wait()
-            return httpx.Response(200, json=SAMMLUNGEN)
-        if pfad == "/api/v1/quellenstand/dateien":
-            return httpx.Response(200, json={"dateien": ["wikipedia_de_all_maxi_2026-01.zim", "fremd_2025-01.zim"]})
+            return httpx.Response(200, json=BUECHER)
         raise VerbundFehler("nicht da", 404)
 
 
-def anbindung(fundus: Fundus, gewaehlt: dict) -> Bedeutungsanbindung:
-    async def buecher() -> list[str]:
-        return ["wikipedia_de_all_maxi_2026-01", "wikipedia_de_all_maxi_2026-10", "devdocs_en_php_2026-02"]
-
-    async def juengste(k: str) -> str:
-        return "wikipedia_de_all_maxi_2026-10" if k.startswith("wikipedia_de_all_maxi") else k
-
-    return Bedeutungsanbindung(lambda: fundus, lambda: "http://fundus.test", lambda: gewaehlt.get("sammlung", ""),
-                               lambda: gewaehlt.get("buch", ""), buecher, juengste)
+BIBLIOTHEK = ["wikipedia_de_all_maxi_2026-01", "wikipedia_de_all_maxi_2026-10", "devdocs_en_php_2026-02",
+              "klexikon_de_all_maxi_2026-11", "wikibooks_de_all_maxi_2026-10", "wikiversity_de_all_maxi_2026-10"]
 
 
-async def test_von_selbst_und_gewaehltes_geht_vor():
-    f, gewaehlt = Fundus(), {}
-    a = anbindung(f, gewaehlt)
+def anbindung(fundus: Fundus, adresse: str = "http://fundus.test") -> Bedeutungsanbindung:
+    async def kennung_zum_buch(buch: str) -> str:
+        return max((k for k in BIBLIOTHEK if k.rsplit("_", 1)[0] == buch), default="")
+
+    return Bedeutungsanbindung(lambda: fundus, lambda: adresse, kennung_zum_buch)
+
+
+async def test_buecher_aus_der_liste_des_fundus():
+    a = anbindung(Fundus())
     await a.abgleichen()
-    assert a.sammlung() == "s-wiki" and await a.buch() == "wikipedia_de_all_maxi_2026-10"
-    angebot = await a.angebot()
-    assert [o.wert for o in angebot.optionen] == ["s-wiki", "s-notizen"] and "von selbst: Wikipedia (Deutsch)" in angebot.stand
-    gewaehlt.update(sammlung="s-notizen", buch="devdocs_en_php_2026-02")
-    assert a.sammlung() == "s-notizen" and await a.buch() == "devdocs_en_php_2026-02"
+    assert a.orte() == [Buchort("wikipedia_de_all_maxi_2026-10", "s-wiki", "wikipedia:de/"),
+                        Buchort("devdocs_en_php_2026-02", "s-php", "zim:devdocs_en_php/")]
+
+
+async def test_ohne_adresse_keine_buecher():
+    a = anbindung(Fundus(), adresse=" ")
+    await a.abgleichen()
+    assert a.orte() == []
 
 
 async def test_ohne_fundus_bleibt_es_beim_letzten_stand():
     f = Fundus()
-    a = anbindung(f, {})
+    a = anbindung(f)
     await a.abgleichen()
     f.da = False
     await a.abgleichen()
-    assert a.sammlung() == "s-wiki"                 # ein kurzer Ausfall nimmt die Anbindung nicht weg
+    assert len(a.orte()) == 2                       # ein kurzer Ausfall nimmt die Anbindung nicht weg
 
 
 async def test_start_wartet_nicht_auf_den_fundus():
@@ -72,15 +80,15 @@ async def test_start_wartet_nicht_auf_den_fundus():
     Neue Zugänge beim Start stoßen keinen zweiten Abgleich an, einer danach schon."""
     f = Fundus()
     f.zoegern.clear()
-    a = anbindung(f, {})
+    a = anbindung(f)
     await asyncio.wait_for(a.starten(), 0.1)
     await asyncio.sleep(0.01)                           # wie beim Start: andere Dienste warten, der Abgleich beginnt
     await asyncio.wait_for(a.verbunden(), 0.1)
     await asyncio.sleep(0.01)
-    assert a.sammlung() == "" and f.listen == 1         # bis zum ersten Abgleich: nur der Index
+    assert a.orte() == [] and f.listen == 1             # bis zum ersten Abgleich: nur der Index
     f.zoegern.set()
     await asyncio.sleep(0.01)
-    assert a.sammlung() == "s-wiki" and f.listen == 1
+    assert len(a.orte()) == 2 and f.listen == 1
     await a.verbunden()
     await asyncio.sleep(0.01)
     assert f.listen == 2

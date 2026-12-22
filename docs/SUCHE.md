@@ -84,8 +84,11 @@ fehlenden Feldern (Schlagwörter, Stimmen, Autoren, Rubriken).
     Rechenzeit), nicht die Bücher (ZIM, lassen sich neu laden). Die Indizes gehören in die Sicherung des Betreibers,
     am besten mit einem eigenen Eintrag je Buch.
 14. **Vektoren als Verbesserung, nie als Bedingung:** Die Bedeutungssuche (Vektoren im Fundus) bleibt eine
-    austauschbare Stufe hinter einer Schnittstelle (heute `Bedeutung` mit `angebunden()`). Jedes Buch kann eine eigene
-    Sammlung bekommen (heute nur ein Buch); der eigene Index liefert dafür die Textabschnitte (Abschnitt, Text, Pfad),
+    austauschbare Stufe hinter einer Schnittstelle (heute `Bedeutung` mit `buecher()` und `suchen()`). Jedes Buch hat im
+    Fundus seine eigene Sammlung (HELF-542): Nachschlag liest die Bücher aus `/api/v1/zimbuecher` (Sammlung und Vorsilbe
+    der Herkunft je Buch, ohne die Bücher, die aus sind oder die Nachschlag nicht hat), fragt die Bücher der Suche in
+    einer Anfrage und ordnet jeden Treffer über die Vorsilbe seinem Buch zu. Einstellungen dafür gibt es nicht mehr. Der
+    eigene Index liefert dafür die Textabschnitte (Abschnitt, Text, Pfad),
     damit Vektoren später ohne neues Lesen der Bücher entstehen. Index und Register arbeiten immer ohne Vektoren; fehlt
     die Sammlung oder antwortet der Fundus nicht, sucht das Buch ohne sie und sagt das (Rückmeldung je Buch).
     Seit HELF-542 fragt Nachschlag den Fundus hybrid (Bedeutung und Wörter) und lässt die Kandidaten nachbewerten

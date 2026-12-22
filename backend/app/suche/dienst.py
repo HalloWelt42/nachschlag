@@ -39,17 +39,16 @@ def _rang(platz: int) -> float:
 
 class Suche:
     def __init__(self, bibliothek: Bibliothek, bedeutung: Bedeutung, wartezeit_s: Callable[[], float],
-                 bedeutungsbuch: Callable[[], Awaitable[str]], medien: Callable[[str, str], str], eigen: Eigenindizes,
+                 medien: Callable[[str, str], str], eigen: Eigenindizes,
                  nutzbare: Callable[[], Awaitable[list[Buch]]] | None = None, mischung: Callable[[], str] = lambda: "ausgewogen",
                  vorgewaehlt: Callable[[], Awaitable[list[str]]] | None = None,
                  nachliefern_s: Callable[[], float] = lambda: 30.0) -> None:
-        """`bedeutungsbuch`: Kennung des Buchs, zu dem die Bedeutungssuche gehört (ihre Treffer zeigen in dieses Buch); nach
-        einer neuen Fassung die neue (WIKI-58).
+        """`bedeutung`: sucht in den Büchern, die sie kennt (HELF-542), jeder Treffer nennt sein Buch.
         `nutzbare`: die Quellen ohne Auswahl (ohne archivierte, die nicht mitgenutzt werden, WIKI-46); sonst alle.
         `mischung`: Einstellung, wie die Wege gewichtet werden (MISCHUNG). `vorgewaehlt`: Kennungen der Bücher, in denen
         ohne eigene Auswahl gesucht wird (Einstellung Bücher in der Suche); leer: alle nutzbaren (WIKI-79).
         `nachliefern_s`: so lange wartet eine Nachfrage auf die Bedeutungssuche (WIKI-98)."""
-        self._bib, self._bedeutung, self._warten, self._bedeutungsbuch = bibliothek, bedeutung, wartezeit_s, bedeutungsbuch
+        self._bib, self._bedeutung, self._warten = bibliothek, bedeutung, wartezeit_s
         self._medien, self._eigen = medien, eigen
         self._nutzbare, self._mischung, self._vorgewaehlt = nutzbare, mischung, vorgewaehlt
         self._bilder = Trefferbilder(bibliothek, medien) if medien else None
@@ -106,11 +105,12 @@ class Suche:
         (Einstellung) auf dieselbe Anfrage."""
         gewaehlt = await self._buecher(buecher or [])
         start = time.perf_counter()
-        buch = await self._bedeutungsbuch()
-        mit_bedeutung = wege in ("beide", "bedeutung") and self._bedeutung.angebunden() and (
-            not buecher or buch in buecher)
+        angebunden = self._bedeutung.buecher()
+        im_umfang = {b.kennung for b in gewaehlt}
+        bedeutungsbuecher = [k for k in angebunden if k in im_umfang] if wege in ("beide", "bedeutung") else []
         warten = self._nachliefern_s() if nachliefern else self._warten()
-        aufgabe = asyncio.create_task(self._laufend.suchen(frage, anzahl, warten)) if mit_bedeutung else None
+        aufgabe = (asyncio.create_task(self._laufend.suchen(frage, anzahl, bedeutungsbuecher, warten))
+                   if bedeutungsbuecher else None)
         try:
             index_treffer, gesamt = await self._index(gewaehlt, frage, anzahl) if wege != "bedeutung" else ([], 0)
         except BaseException:
@@ -120,7 +120,7 @@ class Suche:
         index_ms = int((time.perf_counter() - start) * 1000)
 
         stellen: list[Fundstelle] = []
-        hinweis = "" if aufgabe else ("keine Bedeutungssuche angebunden" if not self._bedeutung.angebunden() else "")
+        hinweis = "" if aufgabe else ("keine Bedeutungssuche angebunden" if not angebunden else "")
         bedeutung_ms: int | None = None
         ausstehend = False
         if aufgabe:
@@ -140,7 +140,7 @@ class Suche:
             gemischt[(t.buch, t.pfad)] = t
         beste: Treffer | None = None
         for platz, s in enumerate(stellen, 1):
-            schluessel = (buch, s.pfad)
+            schluessel = (s.buch, s.pfad)
             stelle_text = html.escape(s.text[:320]) + (" ..." if len(s.text) > 320 else "")
             if schluessel in gemischt:
                 t = gemischt[schluessel]
@@ -149,7 +149,7 @@ class Suche:
                 if not t.abschnitt:
                     t.abschnitt, t.ausschnitt = s.abschnitt, stelle_text
             else:
-                gemischt[schluessel] = Treffer(buch=buch, pfad=s.pfad, titel=s.titel or s.pfad.replace("_", " "),
+                gemischt[schluessel] = Treffer(buch=s.buch, pfad=s.pfad, titel=s.titel or s.pfad.replace("_", " "),
                                                abschnitt=s.abschnitt, ausschnitt=stelle_text, wege=["bedeutung"],
                                                rang=w_bedeutung * _rang(platz))
             if beste is None:
@@ -160,7 +160,7 @@ class Suche:
                 t.bild = t.bild or bild
         return Suchergebnis(frage=frage, treffer=liste, beste_stelle=beste, nur_index=not stellen, hinweis=hinweis,
                             bedeutung_ausstehend=ausstehend,
-                            bedeutung_angebunden=self._bedeutung.angebunden(),
+                            bedeutung_angebunden=bool(angebunden),
                             zeiten=Zeiten(index_ms=index_ms, bedeutung_ms=bedeutung_ms), index_gesamt=gesamt)
 
     async def vorschlaege(self, anfang: str, buecher: list[str] | None = None, anzahl: int = 8) -> list[Vorschlag]:

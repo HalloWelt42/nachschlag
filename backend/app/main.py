@@ -7,7 +7,7 @@ import asyncio
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import get_args
+from typing import Any, get_args
 
 import httpx
 from fastapi import FastAPI
@@ -113,24 +113,25 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     async def buchkennungen() -> list[str]:
         return [b.kennung for b in (await bibliothek.stand()).buecher]
 
-    # welche Sammlung und welches Buch gelten: gewählt oder von selbst gefunden (WIKI-56)
-    anbindung = Bedeutungsanbindung(lambda: geruest.verbund, lambda: e().fundus_adresse, lambda: e().fundus_sammlung,
-                                    lambda: e().bedeutung_buch, buchkennungen, bibliothek.juengste_fassung)
+    # in welchen Büchern die Bedeutungssuche sucht und wo jedes im Fundus liegt (HELF-542)
+    anbindung = Bedeutungsanbindung(lambda: geruest.verbund, lambda: e().fundus_adresse, bibliothek.kennung_zum_buch)
     geruest.begleiter_anmelden(anbindung)
-    bedeutung = FundusBedeutung(lambda: geruest.verbund, lambda: e().fundus_adresse, anbindung.sammlung,
-                                lambda: e().fundus_vorsilbe, lambda: e().bedeutung_nachbewerten)
+
+    async def fundus_geaendert(_stand: Any, geaendert: set[str]) -> None:
+        if "fundus_adresse" in geaendert:                  # anderer Fundus: gleich neu abgleichen, nicht erst im Takt
+            await anbindung.abgleichen()
+
+    geruest.einstellungen.bei_aenderung(fundus_geaendert)
+    bedeutung = FundusBedeutung(lambda: geruest.verbund, lambda: e().fundus_adresse, anbindung.orte,
+                                lambda: e().bedeutung_nachbewerten)
     eigen = Eigenindizes(lambda: e().eigenindex_ordner)
     quellen = Quellenarchiv(geruest.db, bibliothek, lambda b: durchsuchbar(b, eigen))   # Archiv der Quellen (WIKI-46)
     geruest.begleiter_anmelden(quellen)
-    async def bedeutungsbuch() -> str:
-        """Die Quelle der Bedeutungssuche in ihrer jüngsten Fassung (die Einstellung nennt eine Datei mit Stand)."""
-        return await anbindung.buch()
-
     async def vorgewaehlte_buecher() -> list[str]:
         """Einstellung Bücher in der Suche (Namen, über Fassungen hinweg) als Kennungen der jüngsten Fassung (WIKI-79)."""
         return [k for name in e().suche_buecher if (k := await bibliothek.kennung_von(name))]
 
-    suche = Suche(bibliothek, bedeutung, lambda: e().bedeutung_warten_s, bedeutungsbuch,
+    suche = Suche(bibliothek, bedeutung, lambda: e().bedeutung_warten_s,
                   wege(bibliothek).medien, eigen, nutzbare=quellen.nutzbare, mischung=lambda: e().mischung,
                   vorgewaehlt=vorgewaehlte_buecher, nachliefern_s=lambda: e().bedeutung_nachliefern_s)
     indexauftraege = Indexauftraege(eigen, bibliothek, geruest.auftraege, lambda: e().indexdienst_schluessel.get_secret_value(),
@@ -185,14 +186,6 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     geruest.verbindung_anmelden("Index-Dienst", indexauftraege.verbindung, wahlweise=True)
 
     # Was das System kennt, ist kein Textfeld: die Bücher der Bibliothek als Auswahl, der Fundus aus dem Verzeichnis
-    async def buecher() -> Angebot:
-        stand = await bibliothek.stand()
-        return Angebot(optionen=[Option(wert=b.kennung, titel=b.titel, hinweis=f"{b.kennung}, Stand {b.stand}")
-                                 for b in stand.buecher], eigener_wert=False, stand=f"{len(stand.buecher)} Quellen")
-
-    geruest.einstellungen.anbieten("bedeutung_buch", buecher)
-    geruest.einstellungen.anbieten("fundus_sammlung", anbindung.angebot)
-
     async def buchnamen() -> Angebot:
         """Bücher in der Suche: je Buch einmal, über den Namen (gilt für jede Fassung)."""
         stand = await bibliothek.stand()

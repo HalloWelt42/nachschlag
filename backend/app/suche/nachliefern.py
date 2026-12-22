@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 
 from .bedeutung import Fundstelle
@@ -35,10 +35,10 @@ class Ausstehend(Exception):
 
 
 class LaufendeBedeutung:
-    def __init__(self, suchen: Callable[[str, int], Awaitable[list[Fundstelle]]],
+    def __init__(self, suchen: Callable[[str, int, Sequence[str]], Awaitable[list[Fundstelle]]],
                  aufbewahren_s: float = AUFBEWAHREN_S) -> None:
         self._suchen, self._aufbewahren_s = suchen, aufbewahren_s
-        self._laeufe: dict[tuple[str, int], Lauf] = {}
+        self._laeufe: dict[tuple[str, int, tuple[str, ...]], Lauf] = {}
 
     def _aufraeumen(self) -> None:
         jetzt = time.perf_counter()
@@ -48,16 +48,16 @@ class LaufendeBedeutung:
                     lauf.aufgabe.cancel()
                 del self._laeufe[schluessel]
 
-    def _lauf(self, frage: str, anzahl: int) -> Lauf:
-        """Die laufende oder eben fertige Anfrage zu dieser Frage, sonst eine neue. Eine gescheiterte zählt nicht: die
-        nächste Suche fragt neu."""
+    def _lauf(self, frage: str, anzahl: int, buecher: Sequence[str]) -> Lauf:
+        """Die laufende oder eben fertige Anfrage zu dieser Frage in diesen Büchern, sonst eine neue. Eine gescheiterte
+        zählt nicht: die nächste Suche fragt neu."""
         self._aufraeumen()
-        schluessel = (frage.strip().casefold(), anzahl)
+        schluessel = (frage.strip().casefold(), anzahl, tuple(sorted(buecher)))
         lauf = self._laeufe.get(schluessel)
         if lauf is not None and lauf.aufgabe.done() and (lauf.aufgabe.cancelled() or lauf.aufgabe.exception()):
             lauf = None
         if lauf is None:
-            lauf = Lauf(asyncio.create_task(self._suchen(frage, anzahl), name="bedeutungssuche"))
+            lauf = Lauf(asyncio.create_task(self._suchen(frage, anzahl, buecher), name="bedeutungssuche"))
             fertig = lauf
 
             def beenden(aufgabe: asyncio.Task[list[Fundstelle]]) -> None:
@@ -69,10 +69,11 @@ class LaufendeBedeutung:
             self._laeufe[schluessel] = lauf
         return lauf
 
-    async def suchen(self, frage: str, anzahl: int, warten_s: float) -> tuple[list[Fundstelle], int | None]:
+    async def suchen(self, frage: str, anzahl: int, buecher: Sequence[str],
+                     warten_s: float) -> tuple[list[Fundstelle], int | None]:
         """Treffer und Dauer der Anfrage in ms. Läuft sie nach `warten_s` noch: `Ausstehend`, sie läuft weiter.
         Ausnahmen der Bedeutungssuche (etwa `BedeutungFehlt`) kommen unverändert durch."""
-        lauf = self._lauf(frage, anzahl)
+        lauf = self._lauf(frage, anzahl, buecher)
         try:
             stellen = await asyncio.wait_for(asyncio.shield(lauf.aufgabe), timeout=warten_s)
         except TimeoutError as f:

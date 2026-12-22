@@ -25,7 +25,8 @@ der Bücher schreibt. Alles, was länger läuft, ist ein Auftrag des Appkerns (S
   - Bedeutungssuche: der Fundus führt eine neue Fassung als dieselben Dokumente zu und bettet nur geänderte Abschnitte
     ein. Er meldet unter `/api/v1/quellenstand/dateien`, welche ZIM-Dateien er noch liest; der Bücherlader löscht eine
     vorige Fassung erst, wenn sie dort fehlt (antwortet der Fundus nicht, bleibt sie).
-  - Die Einstellung "Quelle der Bedeutungssuche" nennt eine Datei mit Stand und gilt nach dem Umschalten für die neue.
+  - Die Bedeutungssuche ordnet die Bücher des Fundus über den Dateinamen ohne Datum zu (HELF-542); nach dem Umschalten
+    zeigen ihre Treffer von selbst in die neue Fassung.
 
 ## Teile
 

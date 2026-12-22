@@ -21,6 +21,29 @@ FUNDUS = "http://fundus.test"
 TYPOGRAFISCH = {chr(c) for c in (0x201E, 0x201C, 0x201D, 0x2013, 0x2014)}
 
 
+def _ort(sammlung: str, vorsilbe: str) -> dict:
+    return {"fundus": "Fundus", "sammlung": sammlung, "sammlung_name": sammlung, "collection": "c", "vektorspeicher": "v",
+            "modell": "m", "dimension": 4, "vorsilbe": vorsilbe}
+
+
+#: Bücher des Fundus (HELF-542): das Lexikon mit der alten Vorsilbe, die Doku als eigenes Buch, eines, das Nachschlag
+#: nicht hat, eines, das aus ist, und eines ohne Ort (noch nichts eingebettet)
+ZIMBUECHER = {"stand": "2026-12-22T05:00:00+00:00", "bibliothek": True, "buecher": [
+    {"buch": "probe_de_all", "zustand": "an", "ort": _ort("probe", "wikipedia:de/")},
+    {"buch": "probedoku_en_php", "zustand": "ruht", "ort": _ort("doku", "zim:probedoku_en_php/")},
+    {"buch": "fremd_de_all", "zustand": "an", "ort": _ort("fremd", "zim:fremd_de_all/")},
+    {"buch": "probespiegel_en_all", "zustand": "aus", "ort": _ort("spiegel", "zim:probespiegel_en_all/")},
+    {"buch": "leer_de_all", "zustand": "an", "ort": None}]}
+
+#: Treffer je Sammlung, in der Folge des Fundus
+TREFFER = {
+    "probe": [{"herkunft": "wikipedia:de/Kreuzfuchs", "titel": "Probe > Kreuzfuchs > Kreuzfuchs", "ueberschrift": "Kreuzfuchs",
+               "text": "Der Kreuzfuchs ist eine Farbform des Rotfuchses.", "dicht": 0.81, "passung": 0.93},
+              {"herkunft": "anderswo:Seite", "titel": "Fremd", "dicht": 0.9, "passung": 0.9}],
+    "doku": [{"herkunft": "zim:probedoku_en_php/function.array-map.html", "titel": "PHP > array_map", "ueberschrift": "",
+              "text": "Applies the callback to the elements of the given arrays.", "dicht": 0.7, "passung": 0.8}]}
+
+
 class Fundus:
     """Antwortet wie der Fundus; `schlaeft` lässt ihn zu spät antworten, `suchanfragen` zählt die Suchen."""
     schlaeft = 0.0
@@ -28,16 +51,18 @@ class Fundus:
     zuletzt: dict = {}
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/api/v1/zimbuecher":
+            return httpx.Response(200, json=ZIMBUECHER)
         self.suchanfragen += 1
         await asyncio.sleep(self.schlaeft)
         frage = json.loads(request.content)
         self.zuletzt = frage
-        assert frage["art"] == "beides" and frage["hybrid"] is True and frage["sammlungen"] == ["probe"]
-        return httpx.Response(200, json={"nur_woertlich": False, "volltext": False, "nachbewertet": frage["nachbewerten"], "treffer": [
-            {"herkunft": "wikipedia:de/Kreuzfuchs", "titel": "Probe > Kreuzfuchs > Kreuzfuchs", "ueberschrift": "Kreuzfuchs",
-             "text": "Der Kreuzfuchs ist eine Farbform des Rotfuchses.", "dicht": 0.81,
-             "passung": 0.93 if frage["nachbewerten"] else None},
-            {"herkunft": "anderswo:Seite", "titel": "Fremd", "dicht": 0.9}]})
+        assert frage["art"] == "beides" and frage["hybrid"] is True
+        treffer = [dict(t, passung=t["passung"] if frage["nachbewerten"] else None)
+                   for s in frage["sammlungen"] for t in TREFFER.get(s, [])]
+        treffer.sort(key=lambda t: t["dicht"], reverse=True)
+        return httpx.Response(200, json={"nur_woertlich": False, "volltext": False, "nachbewertet": frage["nachbewerten"],
+                                         "treffer": treffer[:frage["anzahl"]]})
 
 
 #: Ablage der nachgestellten Kellerwolke (ablage_nachbau.py, auch im Probebetrieb)
@@ -231,24 +256,40 @@ async def test_suche_nur_im_index(nachschlag):
 
 async def test_suche_mit_bedeutung(nachschlag):
     c, geruest, fundus = nachschlag
-    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "fundus_sammlung": "probe",
-                                         "bedeutung_buch": "probe_de_all_2026-01"})
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS})
     s = (await c.get("/api/v1/suche", params={"frage": "Farbform"})).json()
     assert not s["nur_index"], s["hinweis"]
     kreuz = next(t for t in s["treffer"] if t["pfad"] == "Kreuzfuchs")
     assert set(kreuz["wege"]) == {"bedeutung", "index"}
     assert s["beste_stelle"]["pfad"] == "Kreuzfuchs"
     assert all(t["pfad"] != "Seite" for t in s["treffer"])                             # fremde Herkunft bleibt draußen
+    assert fundus.zuletzt["sammlungen"] == ["probe", "doku"]           # HELF-542: alle eingebetteten Bücher der Suche
     assert fundus.zuletzt["nachbewerten"] is True                                     # HELF-542: Vorgabe an
     await geruest.einstellungen.aendern({"bedeutung_nachbewerten": False})
     await c.get("/api/v1/suche", params={"frage": "Rotfuchs Farbe"})
     assert fundus.zuletzt["nachbewerten"] is False
 
 
+async def test_bedeutung_ueber_mehrere_buecher(nachschlag):
+    """HELF-542: jedes Buch hat seine Sammlung im Fundus; gefragt wird in einer Anfrage über die Bücher der Suche, jeder
+    Treffer öffnet in seinem Buch. Ein Buch, das der Fundus nicht hat, fragt ihn gar nicht."""
+    c, geruest, fundus = nachschlag
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS})
+    s = (await c.get("/api/v1/suche", params={"frage": "array"})).json()
+    doku = next(t for t in s["treffer"] if t["pfad"] == "function.array-map.html")
+    assert doku["buch"] == "probedoku_en_php_2026-08" and "bedeutung" in doku["wege"]
+    assert {t["buch"] for t in s["treffer"] if "bedeutung" in t["wege"]} == {"probe_de_all_2026-01", "probedoku_en_php_2026-08"}
+
+    await c.get("/api/v1/suche", params={"frage": "array", "buecher": ["probedoku_en_php_2026-08"]})
+    assert fundus.zuletzt["sammlungen"] == ["doku"]
+    anfragen = fundus.suchanfragen
+    ohne = (await c.get("/api/v1/suche", params={"frage": "array", "buecher": ["probespiegel_en_all_2024-08"]})).json()
+    assert fundus.suchanfragen == anfragen and ohne["nur_index"] and ohne["bedeutung_angebunden"] and not ohne["hinweis"]
+
+
 async def test_suche_wartet_nicht_auf_langsame_bedeutung(nachschlag):
     c, geruest, fundus = nachschlag
-    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "fundus_sammlung": "probe",
-                                         "bedeutung_buch": "probe_de_all_2026-01", "bedeutung_warten_s": 0.2})
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "bedeutung_warten_s": 0.2})
     fundus.schlaeft = 2
     s = (await c.get("/api/v1/suche", params={"frage": "Städte"})).json()
     assert s["nur_index"] and s["treffer"] and s["zeiten"]["bedeutung_ms"] is None and s["bedeutung_angebunden"]
@@ -258,8 +299,7 @@ async def test_langsame_bedeutung_kommt_nach(nachschlag):
     """WIKI-98: die Bedeutungssuche läuft nach der Wartezeit weiter; die Nachfrage wartet auf dieselbe Anfrage (keine
     zweite beim Fundus) und nennt ihre echte Dauer."""
     c, geruest, fundus = nachschlag
-    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "fundus_sammlung": "probe",
-                                         "bedeutung_buch": "probe_de_all_2026-01", "bedeutung_warten_s": 0.2})
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "bedeutung_warten_s": 0.2})
     fundus.schlaeft = 0.6
     erst = (await c.get("/api/v1/suche", params={"frage": "Farbform"})).json()
     assert erst["nur_index"] and erst["bedeutung_ausstehend"] and "kommen nach" in erst["hinweis"]
@@ -279,7 +319,7 @@ async def test_einstellungen_der_suche(nachschlag):
     await geruest.einstellungen.aendern({"vorschlaege": "titel", "an_der_stelle": False})
     assert (await c.get("/api/v1/suche/regeln")).json() == {"vorschlaege": "titel", "an_der_stelle": False}
 
-    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS, "fundus_sammlung": "probe", "bedeutung_buch": "probe_de_all_2026-01"})
+    await geruest.einstellungen.aendern({"fundus_adresse": FUNDUS})
 
     async def rang(mischung: str) -> float:
         await geruest.einstellungen.aendern({"mischung": mischung})

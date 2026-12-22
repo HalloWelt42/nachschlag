@@ -186,16 +186,9 @@ class AppEinstellungen(Grundeinstellungen):
                                                    "wenn eine eingetragen ist, sonst im Datenordner von Nachschlag. Aus: nur "
                                                    "in Nachschlag.")
     fundus_adresse: str = Field("", title="Bedeutungssuche (Fundus)", json_schema_extra=SUCHE,
-                                description="Adresse des Fundus, der die Artikel einer Quelle nach Abschnitten eingebettet hält. "
-                                            "Leer: Nachschlag sucht nur im Index der Quellen.")
-    fundus_sammlung: str = Field("", title="Sammlung im Fundus", json_schema_extra=SUCHE,
-                                 description="Die Sammlung, in der der Fundus die Quelle eingebettet hat.")
-    fundus_vorsilbe: str = Field("wikipedia:de/", title="Herkunft der Treffer", json_schema_extra=SUCHE,
-                                 description="Vorsilbe, mit der der Fundus die Artikel dieser Quelle kennzeichnet; dahinter "
-                                             "steht der Pfad in der Quelle.")
-    bedeutung_buch: str = Field("", title="Quelle der Bedeutungssuche", json_schema_extra=SUCHE,
-                                description="Die Quelle, zu der die Sammlung gehört; ihre Treffer öffnen dort. Nach dem "
-                                            "Umschalten auf eine neue Fassung gilt die neue.")
+                                description="Adresse des Fundus, der die Artikel der Bücher nach Abschnitten eingebettet hält, "
+                                            "jedes Buch in seiner Sammlung. Gesucht wird in allen Büchern, die der Fundus "
+                                            "eingebettet hat. Leer: Nachschlag sucht nur im Index der Quellen.")
     bedeutung_nachbewerten: bool = Field(True, title="Nachbewerten", json_schema_extra=SUCHE,
                                          description="Ein Nachbewerter ordnet die Treffer der Bedeutungssuche neu: deutlich "
                                                      "treffender (gemessen fünf statt vier von zehn Fragen mit der Antwort "
