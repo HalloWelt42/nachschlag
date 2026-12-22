@@ -116,8 +116,8 @@ def buchseite(a: Archive, start: int, richtung: Richtung, anzahl: int, springt: 
         nummer += schritt
         angesehen += 1
     gefunden.sort(key=lambda x: x[0])
-    if not gefunden:
-        return Buchseite(eintraege=[], erste=start, naechste=-1)
+    if not gefunden:            # rückwärts nichts mehr: davor ist der Anfang (sonst sähe es nach mehr aus, HELF-541)
+        return Buchseite(eintraege=[], erste=start if richtung == "vor" else 0, naechste=-1)
     ende = gefunden[-1][0] + 1
     return Buchseite(eintraege=[e for _, e in gefunden], erste=gefunden[0][0], naechste=ende if ende < a.entry_count else -1)
 
@@ -134,7 +134,7 @@ def titelseite(v, start: int, richtung: Richtung, anzahl: int) -> Buchseite:
     zeilen = v.execute(_FOLGE, (max(bis - von, 0), von)).fetchall()
     eintraege = [Blatteintrag(pfad=z["pfad"], titel=z["titel"]) for z in zeilen]
     if not eintraege:
-        return Buchseite(eintraege=[], erste=start, naechste=-1)
+        return Buchseite(eintraege=[], erste=start if richtung == "vor" else 0, naechste=-1)
     return Buchseite(eintraege=eintraege, erste=von, naechste=von + len(eintraege) if von + len(eintraege) < gesamt else -1)
 
 

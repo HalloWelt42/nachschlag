@@ -88,7 +88,9 @@
   /** erster und letzter Titel, die gerade im Rollfeld zu sehen sind */
   function kolumneSetzen(): void {
     if (!feld) return;
-    const von = feld.scrollTop, bis = von + feld.clientHeight;
+    // der haftende Kolumnentitel deckt die obersten Zeilen: sichtbar ist, was unter ihm beginnt
+    const kopf = feld.querySelector<HTMLElement>(".lauf")?.offsetHeight ?? 0;
+    const von = feld.scrollTop + kopf, bis = feld.scrollTop + feld.clientHeight;
     const zeilen = [...feld.querySelectorAll<HTMLElement>("button[data-pfad]")];
     const erste = zeilen.find((z) => z.offsetTop + z.offsetHeight > von);
     const letzte = [...zeilen].reverse().find((z) => z.offsetTop < bis);
