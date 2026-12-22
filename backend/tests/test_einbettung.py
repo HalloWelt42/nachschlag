@@ -64,3 +64,29 @@ def test_ohne_quelle_wird_nicht_umsortiert():
     with pytest.raises(Einbettungsfehler) as f:
         umsortieren(OHNE_QUELLE, PLAETZE, "klexikon_de_all_maxi", "vorn")
     assert f.value.status == 409 and "0.43" in f.value.meldung
+
+
+async def test_letzter_guter_stand_bleibt_bei_stoerung():
+    """Antwortet der Fundus kurz nicht, bleibt der letzte gute Stand mit dem Grund stehen; ohne ihn: nicht erreichbar."""
+    import httpx
+
+    from appkern.verbund import VerbundFehler
+    from app.suche.einbettung import Einbettung
+
+    class Verbund:
+        stoerung = False
+
+        async def anfrage(self, methode, adresse, pfad, **art):
+            if self.stoerung:
+                raise VerbundFehler("nicht erreichbar (ReadTimeout)")
+            daten = {"buecher": BUECHER} if pfad.endswith("zimbuecher") else {"plaetze": PLAETZE}
+            return httpx.Response(200, json=daten)
+
+    v = Verbund()
+    e = Einbettung(lambda: v, lambda: "https://fundus.test")
+    assert (await e.stand()).erreichbar
+    v.stoerung = True
+    gehalten = await e.stand(neu=True)
+    assert gehalten.erreichbar and gehalten.buecher and "ReadTimeout" in gehalten.meldung
+    ohne = Einbettung(lambda: v, lambda: "https://fundus.test")
+    assert not (await ohne.stand()).erreichbar

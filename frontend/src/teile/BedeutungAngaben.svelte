@@ -86,6 +86,7 @@
       <p class="leise">Der Fundus kennt dieses Buch noch nicht. Er sieht neue Bücher der Bibliothek beim nächsten Abgleich.</p>
     {:else}
       <div class="bed">
+        {#if einbettung.stand.meldung}<span class="bed-hinweis">{einbettung.stand.meldung}</span>{/if}
         <div class="segment" role="radiogroup" aria-label="Bedeutungssuche">
           {#each ZUSTAENDE as z (z.wert)}
             <button type="button" role="radio" aria-checked={(wunsch?.zustand ?? e.zustand) === z.wert} disabled={laedt}

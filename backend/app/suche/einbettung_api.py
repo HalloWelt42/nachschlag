@@ -32,7 +32,8 @@ def router(geruest: Geruest, einbettung: Einbettung) -> APIRouter:
     @r.get("", response_model=Einbettungsstand, dependencies=[geruest.pflicht],
            summary="Einbettung aller Bücher im Fundus: Zustand, Fassungen, Ort, Platz in der Reihe")
     async def stand() -> Einbettungsstand:
-        """Antwortet der Fundus nicht, `erreichbar` false mit dem Grund (dann keine Labels, nichts zu schalten)."""
+        """Antwortet der Fundus nicht, `erreichbar` false mit dem Grund (dann keine Labels, nichts zu schalten); bis zehn
+        Minuten lang gilt dann der letzte gute Stand, mit dem Grund in `meldung`."""
         return await einbettung.stand()
 
     @r.post("/{buch}/vorschau", response_model=Vorschau, dependencies=[geruest.mensch],
@@ -45,19 +46,19 @@ def router(geruest: Geruest, einbettung: Einbettung) -> APIRouter:
            summary="Buch einschalten, ruhen lassen oder ausschalten (aus nur mit dem Zeichen aus der Vorschau)")
     async def schalten(buch: str, s: Schalten, request: Request) -> Einbettungsstand:
         await weiter(einbettung.schalten(buch, s, _sitzung(request)))
-        return await einbettung.stand()
+        return await einbettung.stand(neu=True)
 
     @r.post("/{buch}/fassungen/{fassung}/uebernehmen", response_model=Einbettungsstand, dependencies=[geruest.mensch],
             summary="Eine gestoppte Fassung trotzdem übernehmen, mit dem Zeichen aus der Vorschau")
     async def uebernehmen(buch: str, fassung: str, b: Bestaetigung, request: Request) -> Einbettungsstand:
         await weiter(einbettung.uebernehmen(buch, fassung, b, _sitzung(request)))
-        return await einbettung.stand()
+        return await einbettung.stand(neu=True)
 
     @r.post("/{buch}/verschieben", response_model=Einbettungsstand, dependencies=[geruest.mensch],
             summary="Das Buch in der Reihe der Bücher verschieben (vorn, vor, zurueck, ende)")
     async def verschieben(buch: str, v: Verschieben, request: Request) -> Einbettungsstand:
         """Nur die Bücher tauschen ihre Plätze; die übrigen Quellen des Fundus bleiben, wo sie sind."""
         await weiter(einbettung.verschieben(buch, v.wohin, _sitzung(request)))
-        return await einbettung.stand()
+        return await einbettung.stand(neu=True)
 
     return r

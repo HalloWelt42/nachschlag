@@ -11,13 +11,16 @@ Plätze untereinander: die übrigen Quellen des Fundus (Web-Dokus, Ordner, eigen
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
+import httpx
 from pydantic import BaseModel, Field
 
-from appkern.verbund import ABFRAGE, ARBEIT, Verbund, VerbundFehler
+from appkern.verbund import ARBEIT, Verbund, VerbundFehler
 
 Zustand = Literal["an", "ruht", "aus"]
 Lauf = Literal["rechnet", "wartet", "zurueckgestellt", "fertig", "angehalten", ""]
@@ -119,6 +122,10 @@ class Einbettungsfehler(Exception):
 ZIMBUECHER = "/api/v1/zimbuecher"
 REIHENFOLGE = "/api/v1/einbettung/reihenfolge"
 KLEIN = "vektorspeicher-klein"                  # Endung des kleinen Vektorspeichers in der Leitstelle
+#: Lesen beim Fundus: die Bücherliste zählt dort, gemessen 2 bis 4 s, kalt über 10 s (22.12.2026); großzügig bemessen
+LESEN = httpx.Timeout(30.0, connect=10.0)
+GILT_S = 30.0                                   # so lange gilt ein Stand für alle Anfragen (Liste, Angaben, Labels)
+HALTEN_S = 600.0                                # so lange bleibt der letzte gute Stand, wenn der Fundus kurz nicht antwortet
 
 
 class Einbettung:
@@ -126,17 +133,31 @@ class Einbettung:
                  geaendert: Callable[[], None] = lambda: None) -> None:
         """`geaendert()`: nach jedem Schalten, damit die Bedeutungssuche ihre Bücher gleich neu abgleicht."""
         self._verbund, self._adresse, self._geaendert = verbund, adresse, geaendert
+        self._letzter: tuple[float, str, datetime, Einbettungsstand] | None = None   # Zeit, Adresse, Uhrzeit, Stand
+        self._sperre = asyncio.Lock()           # gleichzeitige Anfragen teilen sich einen Abruf
 
     # --- Lesen --------------------------------------------------------------------------------------------------------
 
-    async def stand(self) -> Einbettungsstand:
-        if not self._adresse().strip():
+    async def stand(self, neu: bool = False) -> Einbettungsstand:
+        """Der Stand aller Bücher; `neu` nach dem Schalten. Ein Stand gilt GILT_S; antwortet der Fundus nicht, bleibt der
+        letzte gute bis HALTEN_S stehen, mit dem Grund in `meldung`."""
+        adresse = self._adresse().strip()
+        if not adresse:
             return Einbettungsstand(eingestellt=False, erreichbar=False, meldung="Kein Fundus eingestellt")
-        try:
-            buecher, plaetze = await self._get(ZIMBUECHER), await self._get(REIHENFOLGE)
-        except Einbettungsfehler as f:
-            return Einbettungsstand(erreichbar=False, meldung=f.meldung)
-        return Einbettungsstand(erreichbar=True, buecher=zusammenfassen(buecher.get("buecher", []), plaetze.get("plaetze", [])))
+        async with self._sperre:
+            letzter = self._letzter if self._letzter and self._letzter[1] == adresse else None
+            if letzter and not neu and time.monotonic() - letzter[0] < GILT_S:
+                return letzter[3]
+            try:
+                buecher, plaetze = await asyncio.gather(self._get(ZIMBUECHER), self._get(REIHENFOLGE))
+            except Einbettungsfehler as f:
+                if letzter and time.monotonic() - letzter[0] < HALTEN_S:
+                    return letzter[3].model_copy(update={
+                        "meldung": f"Stand von {letzter[2]:%H:%M} Uhr, der Fundus antwortet gerade nicht ({f.meldung})"})
+                return Einbettungsstand(erreichbar=False, meldung=f.meldung)
+            s = Einbettungsstand(erreichbar=True, buecher=zusammenfassen(buecher.get("buecher", []), plaetze.get("plaetze", [])))
+            self._letzter = (time.monotonic(), adresse, datetime.now().astimezone(), s)
+            return s
 
     # --- Schalten, im Auftrag der Person -----------------------------------------------------------------------------
 
@@ -162,7 +183,7 @@ class Einbettung:
     # --- Verbund -------------------------------------------------------------------------------------------------------
 
     async def _get(self, pfad: str) -> dict:
-        return await self._anfrage("GET", pfad, None, None, ABFRAGE)
+        return await self._anfrage("GET", pfad, None, None, LESEN)
 
     async def _anfrage(self, methode: str, pfad: str, sitzung: str | None, json: dict | None, timeout=ARBEIT) -> dict:
         if not self._adresse().strip():
