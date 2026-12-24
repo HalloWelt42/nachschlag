@@ -6,6 +6,7 @@ mehr gibt)."""
 from __future__ import annotations
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -72,6 +73,8 @@ class Vorliebe(BaseModel):
 class NotizNeu(BaseModel):
     """Eingabe: eine Notiz am ganzen Artikel (ohne Zitat) oder an einer markierten Stelle (mit Zitat). Ohne Text ist
     sie eine Markierung."""
+    id: UUID | None = Field(None, description="vom Gerät vorab vergebene Kennung: ein wiederholter Versuch legt dann nichts "
+                                              "doppelt an, sondern setzt den Text; leer: die App vergibt eine")
     buch: str = Field(description="Kennung des Buchs, in dem notiert wird")
     pfad: str
     titel: str = Field(max_length=500)

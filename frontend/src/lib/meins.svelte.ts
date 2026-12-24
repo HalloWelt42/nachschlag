@@ -1,7 +1,8 @@
 // Meins in der Oberfläche: Merkzettel, Notizen, Verlauf mit Lesestand, Vorlieben des Kontos (auf allen Geräten gleich,
 // der Server hält sie). Eine Stelle für alle Seiten: Artikel (Merken, Notizen, Lesestand), Start (Weiterlesen,
 // Merkzettel), Suche (gesucht), Merkzettel, Notizen und Verlauf.
-import { hole, json } from "appkern-oberflaeche";
+import { ApiFehler, arbeit, hole, json } from "appkern-oberflaeche";
+import { Notizentwuerfe } from "./notizentwurf.svelte";
 import type { Beleg } from "./typen";
 
 export interface Merkeintrag {
@@ -62,7 +63,7 @@ export interface Notiz {
 }
 
 export type NotizNeu = Pick<Notiz, "buch" | "pfad" | "titel" | "bild" | "abschnitt" | "zitat" | "davor" | "text">
-  & Partial<Pick<Notiz, "belege" | "quelle_url">>;
+  & Partial<Pick<Notiz, "id" | "belege" | "quelle_url">>;   // `id`: vorab vergeben, dann legt ein zweiter Versuch nichts doppelt an
 
 export const meins = $state<{ merkzettel: Merkeintrag[]; notizen: Notiz[]; geladen: boolean; vorlieben: Record<string, string> }>({
   merkzettel: [], notizen: [], geladen: false, vorlieben: {} });
@@ -102,8 +103,17 @@ export async function vergessen(id: string): Promise<void> {
 
 export async function notieren(neu: NotizNeu): Promise<Notiz> {
   const notiz = await hole<Notiz>("/meins/notizen", { method: "POST", ...json(neu) });
-  meins.notizen = [notiz, ...meins.notizen];
+  einreihen(notiz);
   return notiz;
+}
+
+/** Eine Notiz, wie der Server sie schickt, in die Liste. Antworten können sich überholen (Text und Bild derselben Notiz
+ *  gehen getrennt hinaus): ein älterer Stand ersetzt nie einen jüngeren. */
+function einreihen(notiz: Notiz): void {
+  if (geloescht.has(notiz.id)) return;
+  const da = meins.notizen.find((n) => n.id === notiz.id);
+  if (da && da.geaendert > notiz.geaendert) return;
+  meins.notizen = [notiz, ...meins.notizen.filter((n) => n.id !== notiz.id)];
 }
 
 // Notizen, deren Löschen läuft oder durch ist: ein Speichern, das erst danach antwortet, holt sie nicht in die Liste
@@ -112,7 +122,7 @@ const geloescht = new Set<string>();
 
 export async function notizAendern(id: string, text: string): Promise<Notiz> {
   const notiz = await hole<Notiz>("/meins/notizen/" + encodeURIComponent(id), { method: "PATCH", ...json({ text }) });
-  if (!geloescht.has(id)) meins.notizen = [notiz, ...meins.notizen.filter((n) => n.id !== id)];
+  einreihen(notiz);
   return notiz;
 }
 
@@ -125,7 +135,7 @@ export async function notizBildAnfuegen(id: string, datei: File): Promise<Notiz>
   formular.append("datei", datei, datei.name || "Bild");
   const notiz = await hole<Notiz>(`/meins/notizen/${encodeURIComponent(id)}/bilder`,
                                   { method: "POST", body: formular, zeitgrenzeMs: HOCHLADEN_MS });
-  if (!geloescht.has(id)) meins.notizen = [notiz, ...meins.notizen.filter((n) => n.id !== id)];
+  einreihen(notiz);
   return notiz;
 }
 
@@ -153,6 +163,16 @@ export async function notizLoeschen(id: string): Promise<void> {
   }
   meins.notizen = meins.notizen.filter((n) => n.id !== id);
 }
+
+const OHNE_ANTWORT = "Nicht gespeichert, Nachschlag antwortet nicht. Der Text bleibt hier stehen und wird nachgeholt.";
+
+/** Die ungespeicherten Texte der Notizen (WIKI-115): sie überstehen das Schließen des Editors und den Seitenwechsel. */
+export const notizentwuerfe = new Notizentwuerfe({
+  anlegen: notieren, aendern: notizAendern, loeschen: notizLoeschen,
+  fehler: (f) => f instanceof ApiFehler && (f.ohneAntwort || f.status >= 500)
+    ? { text: f.ohneAntwort ? OHNE_ANTWORT : `Nicht gespeichert: ${f.message}`, nochmal: true }
+    : { text: `Nicht gespeichert: ${f instanceof Error ? f.message : String(f)}`, nochmal: false },
+}, (offen) => (arbeit.ungespeichert = offen));
 
 // Die letzte Meldung des Lesestands: wer den Verlauf liest, wartet sie ab (sonst zeigte die Startseite direkt nach
 // dem Verlassen eines Artikels noch den alten Stand)

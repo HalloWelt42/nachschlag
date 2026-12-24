@@ -86,3 +86,12 @@ async def test_notiz_loeschen_waehrend_ein_bild_kommt(stand):
     ergebnis = await asyncio.gather(bilder.anfuegen("k", n, "neu.png", PNG), bilder.notiz_loeschen("k", n),
                                     bilder.anfuegen("k", n, "zu spaet.png", PNG), return_exceptions=True)
     assert isinstance(ergebnis[2], BildFehler) and kw.dateien == {} and await meins.notiz("k", n) is None
+
+
+async def test_wiederholtes_anlegen_bleibt_eine_notiz(stand):
+    """WIKI-116: ging die Antwort verloren, legt der zweite Versuch mit derselben Kennung nichts doppelt an."""
+    meins, *_ = stand
+    neu = NotizNeu(id="6b1f7f5e-0f0c-4f0e-9f39-3a3a2f1f7a11", buch="wp", pfad="Mars", titel="Mars", text="rot")
+    eins = await meins.notieren("k", neu)
+    zwei = await meins.notieren("k", neu.model_copy(update={"text": "rot und kalt"}))
+    assert eins.id == zwei.id and [n.text for n in await meins.notizen("k", "wp", "Mars")] == ["rot und kalt"]

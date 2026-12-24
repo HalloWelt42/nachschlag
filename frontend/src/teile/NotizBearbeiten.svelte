@@ -5,20 +5,20 @@
   // Zwischenablage (Einfügen im Textfeld), durch Ablegen oder aus einer Datei; sie liegen in der Ablage und
   // stehen unter dem Text, groß im Leuchtkasten. Ein Bild an einem Entwurf legt die Notiz an.
   import { onDestroy, untrack } from "svelte";
-  import { kopieren, seitenFehler } from "appkern-oberflaeche";
+  import { kopieren, seitenFehler, toast } from "appkern-oberflaeche";
   import { Auswahl } from "appkern-oberflaeche";
   import { buchName } from "../lib/bibliothek.svelte";
   import { ablageHinein } from "../lib/ablage";
+  import type { Notizentwurf } from "../lib/notizentwurf.svelte";
   import { ZITIERFORMEN, zitierform, zitierformMerken } from "../lib/recherche.svelte";
   import { zitateHolen, type Zitate } from "../lib/schnittstelle";
   import { RUECKMELDUNG_MS, zitatMitHerkunft } from "../lib/zitat";
   import Sprechknopf from "./Sprechknopf.svelte";
   import Leuchtkasten from "./Leuchtkasten.svelte";
   import type { Medium } from "../lib/medien";
-  import { bilderAus, meins, notieren, notizAendern, notizBildAdresse, notizBildAnfuegen, notizBildEntfernen, notizLoeschen,
+  import { bilderAus, meins, notizBildAdresse, notizBildAnfuegen, notizBildEntfernen, notizentwuerfe,
            type Notiz, type NotizNeu } from "../lib/meins.svelte";
 
-  const SPEICHERN_NACH_MS = 700;
   const ZEIT_TAKT_MS = 5000;
   const NACHFRAGE_MS = 4000;          // so lange fragt das Entfernen eines Bilds nach
 
@@ -29,17 +29,12 @@
     onweg?: () => void;          // gelöscht
   } = $props();
 
-  let text = $state("");
-  let id = $state("");
-  let gespeichertUm = $state(0);
+  // Text, Kennung und Speichern liegen im Entwurf, nicht hier: er überlebt den Editor (lib/notizentwurf.svelte.ts)
+  let stand = $state.raw<Notizentwurf>(untrack(() => notizentwuerfe.zu(notiz, entwurf)));
   let jetzt = $state(Date.now());
-  let speichert = $state(false);
-  let fehler = $state("");
+  let bildfehler = $state("");
   let loeschenFragen = $state(false);
   let kopiert = $state<"" | "ja" | "nein">("");
-  let warten: ReturnType<typeof setTimeout> | undefined;
-  let laufend: Promise<void> = Promise.resolve();      // das Speichern, das gerade unterwegs ist
-  let weg = false;                                       // gelöscht: nichts mehr speichern
   let feld = $state<HTMLTextAreaElement>();
   const feldId = $props.id();
   let dateiwahl = $state<HTMLInputElement>();
@@ -50,27 +45,35 @@
 
   // Eine andere Notiz gewählt (dieselbe kommt nach dem Speichern als neues Objekt, darum zählt ihre Kennung; ein
   // Entwurf zählt als er selbst): was noch aussteht, zuerst für die bisherige speichern
-  let schluessel: unknown = undefined;
+  let schluessel: unknown = untrack(() => (notiz ? notiz.id : entwurf));
   $effect.pre(() => {
     const k = notiz ? notiz.id : entwurf;
     untrack(() => {
       if (k === schluessel) return;
       schluessel = k;
-      void jetztSpeichern();
-      id = notiz?.id ?? "";
-      text = notiz?.text ?? entwurf?.text ?? "";
-      gespeichertUm = 0;
+      void verlassen(stand, titelVon(stand));
+      stand = notizentwuerfe.zu(notiz, entwurf);
       loeschenFragen = false;
-      fehler = "";
+      bildfehler = "";
     });
   });
 
   const takt = setInterval(() => (jetzt = Date.now()), ZEIT_TAKT_MS);
   onDestroy(() => {
     clearInterval(takt);
-    void jetztSpeichern();
+    void verlassen(stand, titelVon(stand));
   });
 
+  const titelVon = (e: Notizentwurf) => meins.notizen.find((n) => n.id === e.id)?.titel ?? e.vorlage?.titel ?? "";
+
+  /** Der Editor zeigt diese Notiz nicht mehr: speichern, was aussteht. Geht das nicht, sagt es eine kurze Meldung; der
+   *  Text bleibt im Entwurf und steht beim nächsten Öffnen wieder da. */
+  async function verlassen(e: Notizentwurf, name: string) {
+    if (e.offen && !(await e.sichern())) toast(`Notiz zu ${name} ist noch nicht gespeichert. Beim nächsten Öffnen steht der Text wieder da.`, "warn");
+  }
+
+  const id = $derived(stand.id);
+  const fehler = $derived(stand.fehler || bildfehler);
   const zitat = $derived(notiz?.zitat ?? entwurf?.zitat ?? "");
   const titel = $derived(notiz?.titel ?? entwurf?.titel ?? "");
   const abschnitt = $derived(notiz?.abschnitt ?? entwurf?.abschnitt ?? "");
@@ -85,20 +88,19 @@
   /** Bilder an die Notiz; einen Entwurf legt das erste Bild an (mit dem Text, der schon da ist). */
   async function bilderAnfuegen(dateien: File[]) {
     if (!dateien.length) return;
-    fehler = "";
+    const ziel = stand;                                 // auch wenn inzwischen eine andere Notiz gezeigt wird
+    bildfehler = "";
     laedtHoch += dateien.length;
     try {
-      await jetztSpeichern();
-      if (!id && entwurf) id = (await notieren({ ...entwurf, text })).id;
-      if (!id) return;
+      const kennung = await ziel.anlegen();
+      if (!kennung) return;
       for (const d of dateien) {
-        await notizBildAnfuegen(id, d);
+        await notizBildAnfuegen(kennung, d);
         laedtHoch -= 1;
       }
-      gespeichertUm = Date.now();
-      jetzt = gespeichertUm;
+      ziel.gespeichertUm = Date.now();
     } catch (f) {
-      fehler = seitenFehler(f);
+      bildfehler = seitenFehler(f) || "Das Bild ist nicht angekommen, Nachschlag antwortet nicht.";
     } finally {
       laedtHoch = 0;
     }
@@ -123,7 +125,7 @@
     try {
       await notizBildEntfernen(id, bild);
     } catch (f) {
-      fehler = seitenFehler(f);
+      bildfehler = seitenFehler(f) || "Das Bild ist noch da, Nachschlag antwortet nicht.";
     }
   }
   // Zitiervorschlag (WIKI-31) in der Form, die dieses Gerät gewählt hat. Alle Formen kommen vorab vom Server (dort
@@ -143,48 +145,17 @@
     zitatKopiert = (await kopieren(zitiervorschlag)) ? "ja" : "nein";
     setTimeout(() => (zitatKopiert = ""), RUECKMELDUNG_MS);
   }
-  const vor = $derived(Math.max(0, Math.round((jetzt - gespeichertUm) / 1000)));
+  const vor = $derived(Math.max(0, Math.round((jetzt - stand.gespeichertUm) / 1000)));
 
-  function tippen() {
-    clearTimeout(warten);
-    warten = setTimeout(() => void jetztSpeichern(), SPEICHERN_NACH_MS);
-  }
-
-  /** Ausstehendes sofort speichern (auch beim Schließen); ohne Änderung nichts. */
-  export async function jetztSpeichern(): Promise<void> {
-    if (warten === undefined || weg) return laufend;
-    clearTimeout(warten);
-    warten = undefined;
-    laufend = speichern(id, text);
-    return laufend;
-  }
-
-  async function speichern(fuer: string, inhalt: string): Promise<void> {
-    speichert = true;
-    try {
-      if (fuer) await notizAendern(fuer, inhalt);
-      else if (entwurf && inhalt.trim()) id = (await notieren({ ...entwurf, text: inhalt })).id;
-      gespeichertUm = Date.now();
-      jetzt = gespeichertUm;
-      fehler = "";
-    } catch (f) {
-      fehler = seitenFehler(f);
-    } finally {
-      speichert = false;
-    }
-  }
+  /** Ausstehendes sofort speichern (auch beim Schließen); true: alles ist gespeichert. */
+  export const jetztSpeichern = (): Promise<boolean> => stand.sichern();
 
   async function loeschen() {
-    clearTimeout(warten);
-    warten = undefined;
-    weg = true;
     try {
-      await laufend;                    // erst das laufende Speichern, sonst käme die Notiz danach zurück
-      if (id) await notizLoeschen(id);
+      await stand.loeschen();
       onweg?.();
-    } catch (f) {
-      weg = false;
-      fehler = seitenFehler(f);
+    } catch {
+      loeschenFragen = false;            // der Grund steht am Entwurf
     }
   }
 
@@ -197,10 +168,8 @@
   /** Beim Schließen (WIKI-54): eine Notiz am ganzen Artikel ohne Text und ohne Bilder sagt nichts und zählt nur mit;
    *  sie geht weg. An einer Stelle bleibt sie, dort markiert sie die Stelle. */
   export async function leerVerwerfen(): Promise<void> {
-    await laufend;
-    if (!id || weg || zitat || text.trim() || bilder.length || laedtHoch) return;
-    weg = true;
-    await notizLoeschen(id).catch(() => { weg = false; });
+    if (!id || zitat || stand.text.trim() || bilder.length || laedtHoch) return;
+    await stand.loeschen().catch(() => {});
   }
 
   export function fokus() {
@@ -221,16 +190,16 @@
         <i class="fa-solid fa-image"></i><span class="wort">Bild</span></button>
       <input name="input-file" type="file" accept="image/*" multiple hidden bind:this={dateiwahl}
              onchange={(e) => { const f = e.currentTarget; void bilderAnfuegen([...(f.files ?? [])]); f.value = ""; }} />
-      <Sprechknopf titel="Notiz sprechen" fertig={(t) => { text = text.trim() ? `${text.trimEnd()} ${t}` : t; tippen(); }} /></span></div>
-  <textarea id={feldId} class="schreibfeld" bind:this={feld} bind:value={text} oninput={tippen} onpaste={einfuegen}
+      <Sprechknopf titel="Notiz sprechen" fertig={(t) => { stand.text = stand.text.trim() ? `${stand.text.trimEnd()} ${t}` : t; stand.geaendert(); }} /></span></div>
+  <textarea id={feldId} class="schreibfeld" bind:this={feld} bind:value={stand.text} oninput={() => stand.geaendert()} onpaste={einfuegen}
             ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()}
             ondrop={(e) => { const neu = bilderAus(e.dataTransfer); if (neu.length) { e.preventDefault(); void bilderAnfuegen(neu); } }}
             placeholder={zitat ? "Ohne Text bleibt die Stelle markiert" : "Was du dir zum Artikel merken willst"}></textarea>
   <div class="gespeichert" class:fehlt={!!fehler}>
     {#if fehler}<i class="fa-solid fa-triangle-exclamation"></i>{fehler}
     {:else if laedtHoch}<i class="fa-solid fa-spinner fa-spin"></i>{laedtHoch === 1 ? "Ein Bild" : `${laedtHoch} Bilder`} {ablageHinein()} ...
-    {:else if speichert}<i class="fa-solid fa-spinner fa-spin"></i>Speichert ...
-    {:else if gespeichertUm}<i class="fa-solid fa-check"></i>Gespeichert {vor < 5 ? "gerade eben" : vor < 60 ? `vor ${vor} Sekunden` : `vor ${Math.round(vor / 60)} Minuten`}
+    {:else if stand.speichert}<i class="fa-solid fa-spinner fa-spin"></i>Speichert ...
+    {:else if stand.gespeichertUm}<i class="fa-solid fa-check"></i>Gespeichert {vor < 5 ? "gerade eben" : vor < 60 ? `vor ${vor} Sekunden` : `vor ${Math.round(vor / 60)} Minuten`}
     {:else}<i class="fa-solid fa-floppy-disk"></i>Speichert von selbst{/if}
   </div>
   {#if bilder.length}

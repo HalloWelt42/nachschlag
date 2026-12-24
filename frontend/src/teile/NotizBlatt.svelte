@@ -33,9 +33,20 @@
   }
   const anStelle = $derived(!!(notiz?.zitat ?? entwurf?.zitat));
 
+  /** Schließen erst, wenn alles gespeichert ist (WIKI-115). Geht das nicht, bleibt das Blatt mit der Meldung offen; wer
+   *  dann noch einmal schließt, kommt heraus: der Text bleibt als Entwurf liegen und wird nachgeholt. */
+  let gescheitert = false;
+  let schliesst = false;
   async function fertig() {
-    await editor?.jetztSpeichern();
-    await editor?.leerVerwerfen();       // leere Notiz am ganzen Artikel nicht stehen lassen (WIKI-54)
+    if (schliesst) return;
+    schliesst = true;
+    const gesichert = (await editor?.jetztSpeichern()) ?? true;
+    schliesst = false;
+    if (!gesichert && !gescheitert) {
+      gescheitert = true;
+      return;
+    }
+    if (gesichert) await editor?.leerVerwerfen();       // leere Notiz am ganzen Artikel nicht stehen lassen (WIKI-54)
     onzu();
   }
 

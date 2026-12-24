@@ -144,10 +144,12 @@ class Meins(Begleiter):
             "SELECT konto, buch_name, pfad, titel, MAX(geaendert) AS zuletzt FROM notizen GROUP BY konto, buch_name, pfad")]
 
     async def notieren(self, konto: str, eingabe: NotizNeu) -> Notiz:
-        jetzt, neu = _jetzt(), str(uuid.uuid4())
+        jetzt, neu = _jetzt(), str(eingabe.id or uuid.uuid4())
+        # derselbe Versuch noch einmal (die Antwort ging verloren, WIKI-116): dieselbe Notiz, mit dem jetzigen Text
         await self._db.ausfuehren(
             "INSERT INTO notizen (id, konto, buch_name, pfad, titel, bild, abschnitt, zitat, davor, text, belege, quelle_url, "
-            "angelegt, geaendert) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "angelegt, geaendert) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET text=excluded.text, geaendert=excluded.geaendert WHERE konto=excluded.konto",
             (neu, konto, await self._name_von(eingabe.buch), eingabe.pfad, eingabe.titel, eingabe.bild, eingabe.abschnitt,
              eingabe.zitat.strip(), eingabe.davor, eingabe.text, json.dumps([b.model_dump() for b in eingabe.belege]),
              eingabe.quelle_url, jetzt, jetzt))
