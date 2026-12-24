@@ -78,7 +78,7 @@ Satzes wird übersprungen.
 | Was | Wo |
 |---|---|
 | Eigene Vorlagen | Kellerwolke `Apps/Nachschlag/Vorlagen/<kennung>.toml` (was dort abgelegt wird, erscheint in der Liste) |
-| Bücher | Kellerwolke `Apps/Nachschlag/Bücher/<Thema>/<Thema> - <Vorlage>.epub` und `.pdf` |
+| Bücher | Kellerwolke `Apps/Nachschlag/Bücher/<Thema>/<Thema> - <Vorlage>.epub` und `.pdf`; je Konto, Thema und Vorlage eine eigene Datei, bei gleichem Namen mit Nummer dahinter (`app/ablagepfade.py`) |
 | Inhalt, Stand, Zwischenspeicher | Datenbank der App (`nachschlag_alsbuch`) |
 
 ## Bewusst nicht gebaut

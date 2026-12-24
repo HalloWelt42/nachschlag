@@ -22,6 +22,7 @@ from app.einstellungen import TEXTMODELL
 from app.modell.artikel import Artikel
 from app.modell.buch import Buch, Faehigkeiten
 from app.modell.themen import Thema, Themeneintrag
+from app.ablagepfade import Ablagepfade
 from app.sammlung.dienst import ZONE, Sammlungen, nachts, ordnername
 
 
@@ -108,9 +109,10 @@ async def db(tmp_path: Path):
 
 async def dienst(db, uhr=lambda: datetime(2026, 11, 2, 12, 0, tzinfo=ZONE)):
     auftraege = Auftraege(db, [], gleichzeitig=3)
-    kw, ls, sprecher = Speicher(), Leitstelle(), Sprecher()
+    kw, ls, sprecher, pfade = Speicher(), Leitstelle(), Sprecher(), Ablagepfade(db)
+    await pfade.starten()
     s = Sammlungen(db, auftraege, Themen(), Bib(), Leser(), Artikel_(), lambda stimme: sprecher, lambda: ls, lambda: TEXTMODELL,
-                   lambda: kw, lambda: (22, 7), uhr=uhr)
+                   lambda: kw, pfade, lambda: (22, 7), uhr=uhr)
     auftraege.zurueckstellen_wenn(s.zurueckstellen)          # in der App verbindet main.py die Regeln aller Dienste
     await s.starten()
     await auftraege.starten()

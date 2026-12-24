@@ -140,6 +140,10 @@ class Buchspeicher:
         zeilen = await self._db.zeilen(f"SELECT {KOPF} FROM alsbuch_buecher WHERE konto=? ORDER BY gebaut DESC", (konto,))
         return [_satz(z) for z in zeilen]
 
+    async def alle_buecher(self) -> list[Buchsatz]:
+        """Die Bücher aller Konten (ohne Inhalt), jüngstes zuerst."""
+        return [_satz(z) for z in await self._db.zeilen(f"SELECT {KOPF} FROM alsbuch_buecher ORDER BY gebaut DESC")]
+
     async def buch(self, konto: str, kennung: str, mit_inhalt: bool = False) -> Buchsatz | None:
         spalten = KOPF + (", inhalt" if mit_inhalt else "")
         z = await self._db.zeile(f"SELECT {spalten} FROM alsbuch_buecher WHERE konto=? AND id=?", (konto, kennung))

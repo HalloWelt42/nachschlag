@@ -9,7 +9,7 @@ import io
 import json
 import re
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -21,7 +21,8 @@ from appkern.datenbank import Datenbank
 from ablage_probe import Speicher
 
 from app.alsbuch import quelle as quellen
-from app.alsbuch.ablage import Buchablage
+from app.ablagepfade import Ablagepfade
+from app.alsbuch.ablage import AblageFehler, Buchablage, Buchdatei
 from app.alsbuch.bilder import Bilddatei, fuer_jedes_lesegeraet
 from app.alsbuch.darstellung import epub_seiten, lesen_html, pdf_dokument, stil
 from app.alsbuch.dauer import HAUSMESSUNG_ZEICHEN_JE_S, schaetzen
@@ -359,8 +360,10 @@ async def dienst(db):
     async def literatur(konto, t):
         return "# Literatur\n\n## Planeten\n\n- Saturn. In: Probe-Wiki\n"
 
+    pfade = Ablagepfade(db)
+    await pfade.starten()
     b = Buecher(db, auftraege, themen, Bib(), Leser(), Uebersetzer(), alle_notizen, literatur, Vorlagen(lambda: kw),
-                Buchablage(lambda: kw), Bilder(), lambda: ls, lambda: TEXTMODELL,
+                Buchablage(lambda: kw, pfade), Bilder(), lambda: ls, lambda: TEXTMODELL,
                 Nachtfenster(lambda: (22, 7), lambda: datetime(2026, 11, 8, 12, 0, tzinfo=ZONE)))
     auftraege.zurueckstellen_wenn(b.zurueckstellen)
     await b.starten()
@@ -457,10 +460,53 @@ async def test_heute_nacht_wartet_und_nachschlagewerk_ohne_ki(dienst):
 
 async def test_ohne_leitstelle_keine_ki_vorlage(db):
     auftraege = Auftraege(db, [], gleichzeitig=1)
+    pfade = Ablagepfade(db)
+    await pfade.starten()
     b = Buecher(db, auftraege, Themen(), Bib(), Leser(), Uebersetzer(), None, None, Vorlagen(lambda: Speicher()),  # type: ignore[arg-type]
-                Buchablage(lambda: Speicher()), Bilder(), lambda: None, lambda: TEXTMODELL, Nachtfenster(lambda: (22, 7)))
+                Buchablage(lambda: Speicher(), pfade), Bilder(), lambda: None, lambda: TEXTMODELL, Nachtfenster(lambda: (22, 7)))
     await b.starten()
     with pytest.raises(ValueError, match="Leitstelle"):
         await b.bestellen("k", "Probe", Bestellung(thema="t1", vorlage="lernheft"))
     with pytest.raises(LookupError):
         await b.bestellen("k", "Probe", Bestellung(thema="t1", vorlage="gibt-es-nicht"))
+
+
+async def test_buecher_gleichen_namens_ueberschreiben_sich_nicht(db):
+    """WIKI-119: zwei Konten, zwei Themen gleichen Titels, zwei Vorlagen gleichen Titels."""
+    pfade, kw = Ablagepfade(db), Speicher()
+    await pfade.starten()
+    a = Buchablage(lambda: kw, pfade)
+
+    async def ablegen(konto, thema, vorlage, daten):
+        d = Buchdatei(konto, thema, vorlage, "epub")
+        return replace(d, pfad=await a.ablegen(d, "Füchse", "Lernheft", daten, "application/epub+zip"))
+
+    async def inhalt(d):
+        return b"".join([x async for x in await a.oeffnen(d)])
+
+    eins, zwei = await ablegen("a", "t1", "lernheft", b"eins"), await ablegen("b", "t2", "lernheft", b"zwei")
+    drei, vier = await ablegen("a", "t3", "lernheft", b"drei"), await ablegen("a", "t1", "eigenes", b"vier")
+    assert eins.pfad == "Bücher/Füchse/Füchse - Lernheft.epub" and len({d.pfad for d in (eins, zwei, drei, vier)}) == 4
+    assert [await inhalt(d) for d in (eins, zwei, drei, vier)] == [b"eins", b"zwei", b"drei", b"vier"]
+    assert (await ablegen("a", "t1", "lernheft", b"neu")).pfad == eins.pfad                   # Nachbau: dieselbe Datei
+    await a.loeschen(zwei)
+    assert kw.geloescht == [zwei.pfad] and await inhalt(eins) == b"neu" and await inhalt(drei) == b"drei"
+
+
+async def test_vorhandene_buecher_mit_gleichem_pfad(db):
+    """Bestand vor WIKI-119: das jüngste Buch besitzt die Datei, das ältere rührt sie nicht mehr an und bekommt eine eigene."""
+    pfade, kw = Ablagepfade(db), Speicher()
+    await pfade.starten()
+    a, pfad = Buchablage(lambda: kw, pfade), "Bücher/Füchse/Füchse - Lernheft.epub"
+    kw.dateien[pfad] = b"juengstes"
+    jung = Buchdatei("b", "t2", "lernheft", "epub", f"Apps/Nachschlag/{pfad}")                # so stand es früher am Buch
+    alt = Buchdatei("a", "t1", "lernheft", "epub", pfad)
+    for _ in range(2):                                                                         # jeder Start, einmal wirksam
+        await a.bestand_uebernehmen([jung, alt])
+    with pytest.raises(AblageFehler, match="nachbauen"):
+        await a.oeffnen(alt)
+    await a.loeschen(alt)
+    assert kw.dateien == {pfad: b"juengstes"}
+    neu = await a.ablegen(alt, "Füchse", "Lernheft", b"nachgebaut", "application/epub+zip")
+    assert neu != pfad and kw.dateien == {pfad: b"juengstes", neu: b"nachgebaut"}
+    assert await a.ablegen(jung, "Füchse", "Lernheft", b"wieder", "application/epub+zip") == pfad

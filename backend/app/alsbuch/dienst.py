@@ -47,7 +47,7 @@ from ..uebersetzung.anweisungen import html_sprache
 from ..uebersetzung.artikel import Artikeluebersetzer, braucht_uebersetzung
 from ..zeitfenster import Nachtfenster
 from . import quelle as quellen
-from .ablage import AblageFehler, Buchablage
+from .ablage import AblageFehler, Buchablage, Buchdatei
 from .bilder import Bilddatei, Bildquelle, fuer_jedes_lesegeraet
 from .darstellung import alle_bilder, epub_seiten, lesen_html, pdf_dokument, stil
 from .dauer import HAUSMESSUNG_ZEICHEN_JE_S, ZEICHEN_JE_SEITE, probe_sekunden, schaetzen
@@ -175,6 +175,7 @@ class Buecher(Begleiter):
 
     async def starten(self) -> None:
         await self._sp.einrichten()
+        await self.ablage.bestand_uebernehmen([d for s in await self._sp.alle_buecher() for d in _dateien(s)])
 
     def zurueckstellen(self, a: Auftrag) -> str:
         """Für heute Nacht Bestelltes wartet auf das Fenster (geweckt vom Nachtwecker)."""
@@ -294,7 +295,7 @@ class Buecher(Begleiter):
                         bilder=bilder, steckbriefe=steckbriefe, fremd=fremd,
                         titelbilder=list(dict.fromkeys(x.bild for x in t.eintraege if x.bild))[:8], auszug_titel=auszug[0],
                         auszug=auszug[1], modell=self._modell(),
-                        leitstelle=self._ls() is not None, pdf=verfuegbar(), ablage=await self.ablage.ordner(t.titel),
+                        leitstelle=self._ls() is not None, pdf=verfuegbar(), ablage=await self.ablage.ordner_des_themas(konto, t.id, t.titel),
                         letzte=await self._sp.letzte(konto, thema))
 
     async def schaetzen(self, konto: str, b: Bestellung) -> Schaetzung:
@@ -600,7 +601,7 @@ class Buecher(Begleiter):
         formate = []
         for fmt, (daten, art, titel_fmt) in dateien.items():
             try:
-                pfad = await self.ablage.ablegen(plan.thema.titel, self.ablage.dateiname(plan.thema.titel, v.titel, fmt), daten, art)
+                pfad = await self.ablage.ablegen(Buchdatei(e.konto, b.thema, v.kennung, fmt), plan.thema.titel, v.titel, daten, art)
             except AblageFehler as f:
                 raise AuftragFehler(f.meldung) from f
             formate.append(Buchformat(format=fmt, titel=titel_fmt, pfad=pfad, groesse=len(daten)))
@@ -734,9 +735,9 @@ class Buecher(Begleiter):
         s = await self._sp.buch(konto, kennung)
         if s is None:
             return False
-        for f in s.formate:
+        for d in _dateien(s):
             try:
-                await self.ablage.loeschen(f.pfad)
+                await self.ablage.loeschen(d)
             except AblageFehler as fehler:
                 logger.warning("Buch %s: Datei nicht in den Papierkorb (%s)", s.titel, fehler.meldung)
         return await self._sp.buch_loeschen(konto, kennung)
@@ -750,18 +751,22 @@ class Buecher(Begleiter):
     async def datei(self, konto: str, kennung: str, fmt: str) -> tuple[str, str, AsyncIterator[bytes]]:
         """Name, Medienart und Inhalt einer Datei des Buchs aus der Ablage."""
         s = await self._sp.buch(konto, kennung)
-        f = next((x for x in s.formate if x.format == fmt), None) if s else None
-        if s is None or f is None:
+        d = next((x for x in _dateien(s) if x.format == fmt), None) if s else None
+        if d is None:
             raise LookupError("Diese Datei gibt es nicht")
         art = "application/epub+zip" if fmt == "epub" else "application/pdf"
         try:
-            inhalt = await self.ablage.oeffnen(f.pfad)
+            inhalt = await self.ablage.oeffnen(d)
         except AblageFehler as fehler:
             raise LookupError(fehler.meldung) from fehler
-        return f.pfad.rsplit("/", 1)[-1], art, inhalt
+        return d.pfad.rsplit("/", 1)[-1], art, inhalt
 
 
 # ----- Hilfen (rein) ---------------------------------------------------------------------------------------------------
+
+def _dateien(s: Buchsatz) -> list[Buchdatei]:
+    return [Buchdatei(s.konto, s.thema, s.vorlage, f.format, f.pfad) for f in s.formate]
+
 
 def _gekuerzt(bloecke: list[quellen.Quellblock], hoechstens: int) -> list[quellen.Quellblock]:
     aus, laenge = [], 0

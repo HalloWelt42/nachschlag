@@ -4,6 +4,7 @@ Vorlieben. Bücher stehen hier mit ihrem Namen ohne Datum; welche Datei heute da
 from __future__ import annotations
 
 import json
+import sqlite3
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -13,7 +14,7 @@ from appkern.datenbank import Datenbank
 
 from ..medienweg import bild_heute
 from ..modell.meins import (Beispiel, BeispielAenderung, BeispielNeu, Bewertung, BewertungNeu, Lesestand, Merkeintrag, Merken, Notiz, NotizAenderung,
-                            Notizbild, NotizNeu, Suchmeldung, Verlaufseintrag)
+                            Notizartikel, Notizbild, NotizNeu, Suchmeldung, Verlaufseintrag)
 
 STUFEN = ["""
 CREATE TABLE merkzettel (
@@ -137,6 +138,11 @@ class Meins(Begleiter):
         kennungen = {n: await self._kennung_von(n) for n in {z["buch_name"] for z in zeilen}}
         return [self._notiz(z, kennungen[z["buch_name"]]) for z in zeilen]
 
+    async def artikel_mit_notizen(self) -> list[Notizartikel]:
+        """Jeder Artikel jedes Kontos, zu dem es Notizen gibt, mit dem Titel der jüngsten."""
+        return [Notizartikel(**{k: z[k] for k in Notizartikel.model_fields}) for z in await self._db.zeilen(
+            "SELECT konto, buch_name, pfad, titel, MAX(geaendert) AS zuletzt FROM notizen GROUP BY konto, buch_name, pfad")]
+
     async def notieren(self, konto: str, eingabe: NotizNeu) -> Notiz:
         jetzt, neu = _jetzt(), str(uuid.uuid4())
         await self._db.ausfuehren(
@@ -161,24 +167,30 @@ class Meins(Begleiter):
 
     async def bild_anfuegen(self, konto: str, kennung: str, bild: Notizbild) -> Notiz | None:
         """Ein Bild an die Notiz hängen (die Datei liegt schon in der Kellerwolke); die Notiz gilt als geändert."""
-        notiz = await self._notiz_holen(konto, kennung)
-        if notiz is None:
+        if await self._bilder_aendern(konto, kennung, lambda bilder: [*bilder, bild]) is None:
             return None
-        bilder = [b.model_dump() for b in [*notiz.bilder, bild]]
-        await self._db.ausfuehren("UPDATE notizen SET bilder=?, geaendert=? WHERE konto=? AND id=?",
-                                  (json.dumps(bilder, ensure_ascii=False), _jetzt(), konto, kennung))
         return await self._notiz_holen(konto, kennung)
 
     async def bild_entfernen(self, konto: str, kennung: str, bild_id: str) -> Notizbild | None:
         """Das Bild aus der Liste der Notiz nehmen; gibt es zurück, damit seine Datei weg kann."""
-        notiz = await self._notiz_holen(konto, kennung)
-        bild = next((b for b in notiz.bilder if b.id == bild_id), None) if notiz else None
-        if bild is None:
-            return None
-        bilder = [b.model_dump() for b in notiz.bilder if b.id != bild_id]
-        await self._db.ausfuehren("UPDATE notizen SET bilder=?, geaendert=? WHERE konto=? AND id=?",
-                                  (json.dumps(bilder, ensure_ascii=False), _jetzt(), konto, kennung))
-        return bild
+        vorher = await self._bilder_aendern(konto, kennung, lambda bilder: [b for b in bilder if b.id != bild_id])
+        return next((b for b in vorher or [] if b.id == bild_id), None)
+
+    async def _bilder_aendern(self, konto: str, kennung: str,
+                              aendern: Callable[[list[Notizbild]], list[Notizbild]]) -> list[Notizbild] | None:
+        """Die Bilderliste lesen und schreiben in einer Transaktion (WIKI-120): zwei Änderungen zugleich verlieren nichts.
+        Gibt die Liste davor zurück, None ohne Notiz; ohne Änderung bleibt die Notiz unberührt."""
+        def arbeit(v: sqlite3.Connection) -> list[Notizbild] | None:
+            z = v.execute("SELECT bilder FROM notizen WHERE konto=? AND id=?", (konto, kennung)).fetchone()
+            if z is None:
+                return None
+            vorher = [Notizbild(**b) for b in json.loads(z["bilder"] or "[]")]
+            nachher = aendern(vorher)
+            if nachher != vorher:
+                v.execute("UPDATE notizen SET bilder=?, geaendert=? WHERE konto=? AND id=?",
+                          (json.dumps([b.model_dump() for b in nachher], ensure_ascii=False), _jetzt(), konto, kennung))
+            return vorher
+        return await self._db.transaktion(arbeit)
 
     async def _notiz_holen(self, konto: str, kennung: str) -> Notiz | None:
         z = await self._db.zeile("SELECT * FROM notizen WHERE konto=? AND id=?", (konto, kennung))

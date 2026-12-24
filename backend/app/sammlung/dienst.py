@@ -13,7 +13,6 @@ import asyncio
 import base64
 import json
 import logging
-import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any, Literal
@@ -28,6 +27,7 @@ from appkern.ablage import Ablage, AblageFehler
 from appkern.leitstelle import Leitstelle, LeitstellenFehler, Nachricht, gerade, json_lesen
 
 from ..artikel import Artikelleser
+from ..ablagepfade import Ablagepfade, Gegenstand, ordnername
 from ..bibliothek import Bibliothek, BuchFehlt, EintragFehlt
 from ..modell.themen import Thema, Themeneintrag
 from ..themen import Themen
@@ -41,6 +41,7 @@ from .ton import FORMATE, Format, zusammenfuegen
 logger = logging.getLogger("nachschlag.sammlung")
 
 ART = "sammlungsarbeit"
+ORDNER = "Sammlungen"
 Arbeit = Literal["uebersetzen", "vertonen", "zusammenfassen", "lernfragen"]
 TITEL: dict[str, str] = {"uebersetzen": "Übersetzen", "vertonen": "Vertonen", "zusammenfassen": "Zusammenfassen",
                          "lernfragen": "Lernfragen"}
@@ -90,26 +91,31 @@ class Sammlungsstand(BaseModel):
     ergebnisse: list[Ergebnis]
 
 
-def ordnername(titel: str) -> str:
-    """Ein Thema als Ordnername: ohne Schrägstriche und Steuerzeichen, Leerraum zusammengefasst."""
-    return re.sub(r"\s+", " ", re.sub(r"[/\\:\x00-\x1f]", " ", titel)).strip() or "Sammlung"
-
-
 class Sammlungen(Begleiter):
     def __init__(self, db: Datenbank, auftraege: Auftraege, themen: Themen, bibliothek: Bibliothek, leser: Artikelleser,
                  artikel: Artikeluebersetzer, sprechdienst_fuer: Callable[[str], Sprechdienst],
                  leitstelle: Callable[[], Leitstelle | None], modell: Callable[[], str],
-                 ablage: Callable[[], Ablage], fenster: Callable[[], tuple[int, int]],
+                 ablage: Callable[[], Ablage], pfade: Ablagepfade, fenster: Callable[[], tuple[int, int]],
                  uhr: Callable[[], datetime] = lambda: datetime.now(ZONE)) -> None:
         self._db, self._auftraege, self._themen, self._bib, self._leser = db, auftraege, themen, bibliothek, leser
         self._artikel, self._sprechdienst_fuer, self._ls, self._modell = artikel, sprechdienst_fuer, leitstelle, modell
-        self._ablage, self._nacht = ablage, Nachtfenster(fenster, uhr)
+        self._ablage, self._pfade, self._nacht = ablage, pfade, Nachtfenster(fenster, uhr)
         auftraege.anmelden(Art(name=ART, titel="Sammlung bearbeiten", arbeit=self._arbeit, eingabe=SammlungsEingabe,
                                fortsetzbar=True, nach_neustart="fortsetzen", hoechstens=1,
                                herkunft=lambda e: Herkunft(titel="Zum Thema", ziel=f"themen/{e['thema']}")))   # WIKI-50
 
     async def starten(self) -> None:
         await self._db.einrichten("nachschlag_sammlungen", STUFEN)
+        await self._pfade.uebernehmen("sammlung", await self._bestand())
+
+    async def _bestand(self) -> list[tuple[Gegenstand, str]]:
+        """Die Ordner der bisherigen Ergebnisse (WIKI-119): je Thema der, den seine Ergebnisse nennen."""
+        ordner = {}
+        for z in await self._db.zeilen("SELECT konto, thema, ablage FROM sammlungsergebnisse"):
+            if (stelle := z["ablage"].find(f"{ORDNER}/")) >= 0:
+                name = z["ablage"][stelle:].split("/")[1]
+                ordner[(Gegenstand(z["konto"], "sammlung", z["thema"]), f"{ORDNER}/{name}")] = None
+        return list(ordner)
 
     def zurueckstellen(self, a: Auftrag) -> str:
         """Für heute Nacht Bestelltes wartet auf das Fenster; geweckt wird es vom Nachtwecker (zeitfenster.py)."""
@@ -298,8 +304,9 @@ class Sammlungen(Begleiter):
         """In die Ablage unter Sammlungen/<Thema>/ (Kellerwolke oder Datenordner); eine vorhandene Datei bekommt einen
         neuen Stand. Ergebnis: wo sie liegt, für Menschen."""
         ablage = self._ablage()
-        pfad = f"Sammlungen/{ordnername(t.titel)}/{name}"
         try:
+            ordner = await self._pfade.vergeben(ablage, Gegenstand(k.eingabe.konto, "sammlung", t.id), f"{ORDNER}/{ordnername(t.titel)}")
+            pfad = f"{ordner}/{name}"
             await ablage.schreiben(pfad, inhalt, inhaltstyp=typ)
         except AblageFehler as f:
             raise AuftragFehler(f.meldung) from f

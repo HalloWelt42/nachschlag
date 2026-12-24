@@ -117,6 +117,14 @@ class Notiz(BaseModel):
     geaendert: str
 
 
+class Notizartikel(BaseModel):
+    """Ein Artikel, zu dem ein Konto Notizen hat."""
+    konto: str
+    buch_name: str
+    pfad: str
+    titel: str
+
+
 #: Sprachen eigener Beispiele: die von Ausprobieren (Bauplan docs/AUSPROBIEREN.md)
 Codesprache = Literal["php", "python", "javascript"]
 

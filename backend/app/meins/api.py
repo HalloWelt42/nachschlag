@@ -68,10 +68,9 @@ def router(geruest: Geruest, meins: Meins, bilder: Notizbilder, markdown: Markdo
 
     @r.delete("/notizen/{kennung}", status_code=204)
     async def notiz_loeschen(kennung: str, aufgaben: BackgroundTasks, konto: Konto = geruest.mensch) -> Response:
-        notiz = await meins.notiz(konto.id, kennung)
-        if notiz is None or not await meins.notiz_loeschen(konto.id, kennung):
+        notiz = await bilder.notiz_loeschen(konto.id, kennung)
+        if notiz is None:
             raise HTTPException(status_code=404, detail="Diese Notiz gibt es nicht")
-        await bilder.alle_entfernen(notiz)
         aufgaben.add_task(markdown.nach_aenderung, konto.id, notiz)
         return Response(status_code=204)
 
