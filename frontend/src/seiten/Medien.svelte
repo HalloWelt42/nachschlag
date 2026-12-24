@@ -3,7 +3,7 @@
   // Unterschrift und Herkunft; Wörter der Frage in der Unterschrift hervorgehoben. Tippen öffnet die große Ansicht.
   // Weg: /medien?frage=.
   import { gehe, geraet, navigation, seitenFehler } from "appkern-oberflaeche";
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { hervorheben, medienSuchen, type Medienart, type Medienergebnis } from "../lib/medien";
   import Leuchtkasten from "../teile/Leuchtkasten.svelte";
 
@@ -37,20 +37,31 @@
     });
   });
 
+  // Nur die letzte Anfrage zählt (WIKI-117): eine neue bricht die vorige ab, und was von einer überholten noch kommt,
+  // ändert weder Ergebnis noch Fehler noch den Ladestand
+  let abruf: AbortController | null = null;
+  onDestroy(() => abruf?.abort());
+
   async function suchen(f: string) {
+    abruf?.abort();
+    const { signal } = (abruf = new AbortController());
     offen = null;
+    fehler = "";
     if (!f.trim()) {
       ergebnis = null;
+      laedt = false;
       return;
     }
     laedt = true;
     try {
-      ergebnis = await medienSuchen(f, art, nurGross);
-      fehler = "";
+      const neu = await medienSuchen(f, art, nurGross, signal);
+      if (!signal.aborted) ergebnis = neu;
     } catch (x) {
-      fehler = seitenFehler(x);
+      if (signal.aborted) return;
+      ergebnis = null;                                    // die alten Bilder gehören zu einer anderen Suche
+      fehler = seitenFehler(x) || "Die App antwortet gerade nicht. Die Suche ging nicht durch.";
     } finally {
-      laedt = false;
+      if (!signal.aborted) laedt = false;
     }
   }
 

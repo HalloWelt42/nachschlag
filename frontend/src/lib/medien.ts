@@ -26,8 +26,8 @@ export interface Medienergebnis {
   passend: number;
 }
 
-export const medienSuchen = (frage: string, art: Medienart = "", gross = false) =>
-  hole<Medienergebnis>(`/medien?${new URLSearchParams({ frage, ...(art ? { art } : {}), ...(gross ? { gross: "true" } : {}) })}`);
+export const medienSuchen = (frage: string, art: Medienart = "", gross = false, signal?: AbortSignal) =>
+  hole<Medienergebnis>(`/medien?${new URLSearchParams({ frage, ...(art ? { art } : {}), ...(gross ? { gross: "true" } : {}) })}`, { signal });
 
 export const medienImArtikel = (buch: string, pfad: string) =>
   hole<Medium[]>(`/medien/artikel/${encodeURIComponent(buch)}/${pfad.split("/").map(encodeURIComponent).join("/")}`);
