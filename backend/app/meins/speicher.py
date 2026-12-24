@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from appkern.app.begleiter import Begleiter
 from appkern.datenbank import Datenbank
 
-from ..medienweg import bild_heute
+from ..medienweg import Bildwege
 from ..modell.meins import (Beispiel, BeispielAenderung, BeispielNeu, Bewertung, BewertungNeu, Lesestand, Merkeintrag, Merken, Notiz, NotizAenderung,
                             Notizartikel, Notizbild, NotizNeu, Suchmeldung, Verlaufseintrag)
 
@@ -69,9 +69,10 @@ def _jetzt() -> str:
 
 class Meins(Begleiter):
     def __init__(self, db: Datenbank, name_von: Callable[[str], Awaitable[str]],
-                 kennung_von: Callable[[str], Awaitable[str]]) -> None:
-        """`name_von`: Name eines Buchs zu seiner Kennung; `kennung_von`: Kennung des Buchs, das heute zum Namen gehört."""
-        self._db, self._name_von, self._kennung_von = db, name_von, kennung_von
+                 kennung_von: Callable[[str], Awaitable[str]], bilder: Bildwege) -> None:
+        """`name_von`: Name eines Buchs zu seiner Kennung; `kennung_von`: Kennung des Buchs, das heute zum Namen gehört;
+        `bilder`: wo ein gespeichertes Bild heute liegt."""
+        self._db, self._name_von, self._kennung_von, self._bilder = db, name_von, kennung_von, bilder
 
     async def starten(self) -> None:
         """Begleiter des Gerüsts: das eigene Schema beim Start einrichten (nach der Datenbank, vor den Aufträgen)."""
@@ -89,9 +90,9 @@ class Meins(Begleiter):
             "SELECT m.*, COALESCE(v.anteil, 0) AS anteil FROM merkzettel m LEFT JOIN verlauf v ON v.konto=m.konto "
             "AND v.art='artikel' AND v.buch_name=m.buch_name AND v.pfad=m.pfad WHERE m.konto=? ORDER BY m.angelegt DESC", (konto,))
         kennungen = {n: await self._kennung_von(n) for n in {z["buch_name"] for z in zeilen}}
-        return [Merkeintrag(**{**{k: z[k] for k in Merkeintrag.model_fields if k in z},
-                               "bild": bild_heute(z["bild"], kennungen[z["buch_name"]])}, buch=kennungen[z["buch_name"]])
-                for z in zeilen]
+        bilder = await self._bilder.heute_alle(zeilen, kennungen)
+        return [Merkeintrag(**{**{k: z[k] for k in Merkeintrag.model_fields if k in z}, "bild": bild},
+                            buch=kennungen[z["buch_name"]]) for z, bild in zip(zeilen, bilder, strict=True)]
 
     async def merken(self, konto: str, eingabe: Merken) -> Merkeintrag:
         name = await self._name_von(eingabe.buch)
@@ -136,7 +137,8 @@ class Meins(Begleiter):
             werte += [await self._name_von(buch), pfad]
         zeilen = await self._db.zeilen(f"SELECT * FROM notizen WHERE {bedingung} ORDER BY geaendert DESC", werte)
         kennungen = {n: await self._kennung_von(n) for n in {z["buch_name"] for z in zeilen}}
-        return [self._notiz(z, kennungen[z["buch_name"]]) for z in zeilen]
+        bilder = await self._bilder.heute_alle(zeilen, kennungen)
+        return [self._notiz(z, kennungen[z["buch_name"]], bild) for z, bild in zip(zeilen, bilder, strict=True)]
 
     async def artikel_mit_notizen(self) -> list[Notizartikel]:
         """Jeder Artikel jedes Kontos, zu dem es Notizen gibt, mit dem Titel der jüngsten."""
@@ -196,12 +198,15 @@ class Meins(Begleiter):
 
     async def _notiz_holen(self, konto: str, kennung: str) -> Notiz | None:
         z = await self._db.zeile("SELECT * FROM notizen WHERE konto=? AND id=?", (konto, kennung))
-        return self._notiz(z, await self._kennung_von(z["buch_name"])) if z else None
+        if not z:
+            return None
+        buch = await self._kennung_von(z["buch_name"])
+        return self._notiz(z, buch, await self._bilder.heute(z["bild"], buch, z["pfad"]))
 
     @staticmethod
-    def _notiz(z: dict, buch: str) -> Notiz:
+    def _notiz(z: dict, buch: str, bild: str) -> Notiz:
         werte = {k: z[k] for k in Notiz.model_fields if k in z}
-        werte["bild"] = bild_heute(z.get("bild", ""), buch)
+        werte["bild"] = bild
         werte["belege"] = json.loads(z.get("belege") or "[]")
         werte["bilder"] = json.loads(z.get("bilder") or "[]")
         return Notiz(**werte, buch=buch)
@@ -269,16 +274,19 @@ class Meins(Begleiter):
         werte = (konto, art, anzahl, ab) if art else (konto, anzahl, ab)
         zeilen = await self._db.zeilen(f"SELECT * FROM verlauf WHERE konto=?{filter_art} ORDER BY zuletzt DESC LIMIT ? OFFSET ?", werte)
         kennungen = {n: await self._kennung_von(n) if n else "" for n in {z["buch_name"] for z in zeilen}}
-        return [Verlaufseintrag(**{**{k: z[k] for k in Verlaufseintrag.model_fields if k in z},
-                                   "bild": bild_heute(z["bild"], kennungen[z["buch_name"]])}, buch=kennungen[z["buch_name"]])
-                for z in zeilen]
+        bilder = await self._bilder.heute_alle(zeilen, kennungen)
+        return [Verlaufseintrag(**{**{k: z[k] for k in Verlaufseintrag.model_fields if k in z}, "bild": bild},
+                                buch=kennungen[z["buch_name"]]) for z, bild in zip(zeilen, bilder, strict=True)]
 
     async def lesestand_von(self, konto: str, buch: str, pfad: str) -> Verlaufseintrag | None:
         """Der Lesestand einer Seite (etwa der Schritt einer Anleitung in der Werkstatt, WIKI-64); `buch` ist die Kennung,
         gilt über Fassungen hinweg (Name)."""
         z = await self._db.zeile("SELECT * FROM verlauf WHERE konto=? AND art='artikel' AND buch_name=? AND pfad=?",
                                  (konto, await self._name_von(buch), pfad))
-        return Verlaufseintrag(**{k: z[k] for k in Verlaufseintrag.model_fields if k in z}, buch=buch) if z else None
+        if not z:
+            return None
+        bild = await self._bilder.heute(z["bild"], buch, pfad)
+        return Verlaufseintrag(**{**{k: z[k] for k in Verlaufseintrag.model_fields if k in z}, "bild": bild}, buch=buch)
 
     async def gelesen(self, konto: str, buch: str, pfad: str) -> bool:
         """Hat das Konto die Seite schon geöffnet (steht sie im Verlauf)? `buch` ist die Kennung."""

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from ablage_probe import Speicher
 from appkern.datenbank import Datenbank
+from bildwege_nachbau import ohne_buch
 
 from app.meins.bilder import BildFehler, Notizbilder
 from app.meins.speicher import Meins
@@ -35,7 +36,7 @@ async def gleich(name):
 @pytest.fixture
 async def stand(tmp_path: Path):
     db = await Datenbank(tmp_path / "n.sqlite").oeffnen()
-    meins = Meins(db, gleich, gleich)
+    meins = Meins(db, gleich, gleich, ohne_buch())
     await meins.starten()
     kw = Langsam()
     n = await meins.notieren("k", NotizNeu(buch="wp", pfad="Saturn", titel="Saturn", text="Ringe"))

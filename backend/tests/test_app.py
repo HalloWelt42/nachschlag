@@ -859,11 +859,12 @@ async def test_meins_trennt_konten(tmp_path):
     from app.modell.meins import BeispielAenderung, BeispielNeu, Merken, NotizAenderung, NotizNeu
     from app.modell.themen import EintragNeu, ThemaNeu
     from app.themen import Themen
+    from bildwege_nachbau import ohne_buch
     db = await Datenbank(tmp_path / "meins.sqlite").oeffnen()
     try:
         async def name(k): return k.rsplit("_", 1)[0]
         async def kennung(n): return n + "_2026-01"
-        meins = Meins(db, name, kennung)
+        meins = Meins(db, name, kennung, ohne_buch())
         await meins.starten()
         await meins.merken("eins", Merken(buch="probe_2026-01", pfad="A", titel="A"))
         assert len(await meins.merkzettel("eins")) == 1 and await meins.merkzettel("zwei") == []
@@ -874,7 +875,7 @@ async def test_meins_trennt_konten(tmp_path):
         beispiel = await meins.beispiel_anlegen("eins", BeispielNeu(buch="probe_2026-01", pfad="A", titel="B", sprache="python", code="1"))
         assert await meins.beispiele("zwei", "probe_2026-01", "A") == [] and not await meins.beispiel_loeschen("zwei", beispiel.id)
         assert await meins.beispiel_aendern("zwei", beispiel.id, BeispielAenderung(titel="fremd", code="2")) is None
-        themen = Themen(db, name, kennung)
+        themen = Themen(db, name, kennung, ohne_buch())
         await themen.starten()
         t = await themen.anlegen("eins", ThemaNeu(titel="Meins"))
         assert await themen.liste("zwei") == [] and await themen.thema("zwei", t.id) is None

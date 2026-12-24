@@ -13,7 +13,7 @@ from typing import Any
 from appkern.app.begleiter import Begleiter
 from appkern.datenbank import Datenbank
 
-from ..medienweg import bild_heute
+from ..medienweg import Bildwege
 from ..modell.themen import (
     Bereich, BereichAenderung, EintragNeu, Thema, ThemaAenderung, Themeneintrag, Themenkopf, ThemaNeu, Verschieben, Zuordnung,
 )
@@ -50,9 +50,10 @@ def _neu_ordnen(v: sqlite3.Connection, tabelle: str, bedingung: str, werte: tupl
 
 class Themen(Begleiter):
     def __init__(self, db: Datenbank, name_von: Callable[[str], Awaitable[str]],
-                 kennung_von: Callable[[str], Awaitable[str]]) -> None:
-        """`name_von`: Name eines Buchs zu seiner Kennung; `kennung_von`: Kennung des Buchs, das heute zum Namen gehört."""
-        self._db, self._name_von, self._kennung_von = db, name_von, kennung_von
+                 kennung_von: Callable[[str], Awaitable[str]], bilder: Bildwege) -> None:
+        """`name_von`: Name eines Buchs zu seiner Kennung; `kennung_von`: Kennung des Buchs, das heute zum Namen gehört;
+        `bilder`: wo ein gespeichertes Bild heute liegt."""
+        self._db, self._name_von, self._kennung_von, self._bilder = db, name_von, kennung_von, bilder
 
     async def starten(self) -> None:
         await self._db.einrichten("nachschlag_themen", STUFEN)
@@ -72,7 +73,7 @@ class Themen(Begleiter):
     async def liste(self, konto: str) -> list[Themenkopf]:
         themen = await self._db.zeilen("SELECT id, titel, regel FROM themen WHERE konto=? ORDER BY angelegt", (konto,))
         eintraege = await self._db.zeilen(
-            "SELECT e.thema, e.buch_name, e.bild FROM themen_eintraege e JOIN themen t ON t.id=e.thema WHERE t.konto=? "
+            "SELECT e.thema, e.buch_name, e.pfad, e.bild FROM themen_eintraege e JOIN themen t ON t.id=e.thema WHERE t.konto=? "
             "ORDER BY e.bereich='' , e.platz", (konto,))
         bereiche = await self._db.zeilen(
             "SELECT b.thema, COUNT(*) AS zahl FROM themen_bereiche b JOIN themen t ON t.id=b.thema WHERE t.konto=? GROUP BY b.thema",
@@ -84,9 +85,18 @@ class Themen(Begleiter):
             eigene = [e for e in eintraege if e["thema"] == t["id"]]
             koepfe.append(Themenkopf(id=t["id"], titel=t["titel"], regel=t["regel"], eintraege=len(eigene),
                                      bereiche=zahl_bereiche.get(t["id"], 0), buecher=len({e["buch_name"] for e in eigene}),
-                                     bilder=[b for e in eigene if (b := bild_heute(e["bild"], kennungen[e["buch_name"]]))]
-                                     [:BILDER_IN_DER_LISTE]))
+                                     bilder=await self._erste_bilder(eigene, kennungen)))
         return koepfe
+
+    async def _erste_bilder(self, eintraege: list[dict], kennungen: dict[str, str]) -> list[str]:
+        """Die ersten Bilder eines Themas für seine Zeile in der Liste; weiter sieht sie nicht nach."""
+        bilder: list[str] = []
+        for e in eintraege:
+            if len(bilder) == BILDER_IN_DER_LISTE:
+                break
+            if e["bild"] and (bild := await self._bilder.heute(e["bild"], kennungen[e["buch_name"]], e["pfad"])):
+                bilder.append(bild)
+        return bilder
 
     async def anlegen(self, konto: str, neu: ThemaNeu) -> Thema:
         kennung = str(uuid.uuid4())
@@ -107,12 +117,12 @@ class Themen(Begleiter):
             "FROM themen_eintraege e LEFT JOIN verlauf v ON v.konto=? AND v.art='artikel' AND v.buch_name=e.buch_name "
             "AND v.pfad=e.pfad WHERE e.thema=? ORDER BY e.platz, e.angelegt", (konto, konto, kennung))
         kennungen = {n: await self._kennung(n) for n in {z["buch_name"] for z in zeilen}}
+        bilder = await self._bilder.heute_alle(zeilen, kennungen)
         return Thema(id=t["id"], titel=t["titel"], beschreibung=t["beschreibung"], regel=t["regel"],
                      regel_buch=await self._kennung(t["regel_buch"]), angelegt=t["angelegt"],
                      bereiche=[Bereich(**b) for b in bereiche],
-                     eintraege=[Themeneintrag(**{**{k: z[k] for k in Themeneintrag.model_fields if k in z},
-                                                 "bild": bild_heute(z["bild"], kennungen[z["buch_name"]])},
-                                              buch=kennungen[z["buch_name"]]) for z in zeilen])
+                     eintraege=[Themeneintrag(**{**{k: z[k] for k in Themeneintrag.model_fields if k in z}, "bild": bild},
+                                              buch=kennungen[z["buch_name"]]) for z, bild in zip(zeilen, bilder, strict=True)])
 
     async def aendern(self, konto: str, kennung: str, aenderung: ThemaAenderung) -> Thema | None:
         werte = aenderung.model_dump(exclude_none=True)

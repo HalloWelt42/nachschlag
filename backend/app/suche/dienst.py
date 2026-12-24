@@ -39,7 +39,7 @@ def _rang(platz: int) -> float:
 
 class Suche:
     def __init__(self, bibliothek: Bibliothek, bedeutung: Bedeutung, wartezeit_s: Callable[[], float],
-                 medien: Callable[[str, str], str], eigen: Eigenindizes,
+                 bilder: Trefferbilder, eigen: Eigenindizes,
                  nutzbare: Callable[[], Awaitable[list[Buch]]] | None = None, mischung: Callable[[], str] = lambda: "ausgewogen",
                  vorgewaehlt: Callable[[], Awaitable[list[str]]] | None = None,
                  nachliefern_s: Callable[[], float] = lambda: 30.0) -> None:
@@ -49,9 +49,9 @@ class Suche:
         ohne eigene Auswahl gesucht wird (Einstellung Bücher in der Suche); leer: alle nutzbaren (WIKI-79).
         `nachliefern_s`: so lange wartet eine Nachfrage auf die Bedeutungssuche (WIKI-98)."""
         self._bib, self._bedeutung, self._warten = bibliothek, bedeutung, wartezeit_s
-        self._medien, self._eigen = medien, eigen
+        self._eigen = eigen
         self._nutzbare, self._mischung, self._vorgewaehlt = nutzbare, mischung, vorgewaehlt
-        self._bilder = Trefferbilder(bibliothek, medien) if medien else None
+        self._bilder = bilder
         self._nachliefern_s = nachliefern_s
         self._laufend = LaufendeBedeutung(bedeutung.suchen)
 
@@ -162,9 +162,9 @@ class Suche:
         liste = sorted(gemischt.values(), key=lambda t: t.rang, reverse=True)
         if ab is None:
             liste = liste[:anzahl]
-        if self._bilder is not None:                      # Leitbild je Treffer (WIKI-19), gleichzeitig gelesen
-            for t, bild in zip(liste, await asyncio.gather(*(self._bilder.bild(t.buch, t.pfad) for t in liste)), strict=True):
-                t.bild = t.bild or bild
+        # Leitbild je Treffer (WIKI-19), gleichzeitig gelesen
+        for t, bild in zip(liste, await asyncio.gather(*(self._bilder.bild(t.buch, t.pfad) for t in liste)), strict=True):
+            t.bild = t.bild or bild
         return Suchergebnis(frage=frage, treffer=liste, beste_stelle=beste, nur_index=not stellen, hinweis=hinweis,
                             bedeutung_ausstehend=ausstehend,
                             bedeutung_angebunden=bool(angebunden),

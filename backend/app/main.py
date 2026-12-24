@@ -84,9 +84,10 @@ from .themen import Themen
 from .themen.api import router as themen_router
 from .zitieren.api import router as zitieren_router
 from .fassung import FASSUNG, WURZEL
+from .medienweg import Bildwege
 from .modell.buch import Art as Buchart
 from .modell.suche import Suchregeln
-from .suche import Suche
+from .suche import Suche, Trefferbilder
 from .suche.dienst import durchsuchbar
 from .suche.anbindung import Bedeutungsanbindung
 from .suche.einbettung import Einbettung
@@ -135,8 +136,10 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
         """Einstellung Bücher in der Suche (Namen, über Fassungen hinweg) als Kennungen der jüngsten Fassung (WIKI-79)."""
         return [k for name in e().suche_buecher if (k := await bibliothek.kennung_von(name))]
 
+    trefferbilder = Trefferbilder(bibliothek, wege(bibliothek).medien)
+    bildwege = Bildwege(bibliothek.gibt_es, trefferbilder.bild)      # Bilder gespeicherter Einträge (WIKI-97, WIKI-123)
     suche = Suche(bibliothek, bedeutung, lambda: e().bedeutung_warten_s,
-                  wege(bibliothek).medien, eigen, nutzbare=quellen.nutzbare, mischung=lambda: e().mischung,
+                  trefferbilder, eigen, nutzbare=quellen.nutzbare, mischung=lambda: e().mischung,
                   vorgewaehlt=vorgewaehlte_buecher, nachliefern_s=lambda: e().bedeutung_nachliefern_s)
     indexauftraege = Indexauftraege(eigen, bibliothek, geruest.auftraege, lambda: e().indexdienst_schluessel.get_secret_value(),
                                     lambda: ARTEN_JE_STUFE[e().eigene_indizes], lambda: e().eigenindex_hoechstens_gb,
@@ -147,7 +150,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     stimmenquelle = Stimmenquelle(geruest, lambda: e().vertonung_adresse)      # eigene Stimmen: nur die Probe
     sprechdienst = Sprechdienst(vorgaben.leitstelle("vorlesen"), lambda: e().sprechdienst, lambda: e().vorlesestimme,
                                 lambda: e().klondienst, stimmenquelle)
-    meins = Meins(geruest.db, bibliothek.name_von, bibliothek.kennung_von)
+    meins = Meins(geruest.db, bibliothek.name_von, bibliothek.kennung_von, bildwege)
     # Notizen und Themen als Markdown in der Ablage der App (WIKI-23): Kellerwolke oder Datenordner (WIKI-11)
     ablage = lambda: geruest.ablage  # noqa: E731
     pfade = Ablagepfade(geruest.db)                      # wem welche Datei der Ablage gehört (WIKI-118, WIKI-119)
@@ -155,7 +158,7 @@ def app_bauen(daten: Path, transport: httpx.AsyncBaseTransport | None = None,
     geruest.begleiter_anmelden(pfade)
     geruest.begleiter_anmelden(meins)
     geruest.begleiter_anmelden(markdown)                 # nach Meins und den Pfaden: ordnet vorhandene Dateien zu
-    themen = Themen(geruest.db, bibliothek.name_von, bibliothek.kennung_von)
+    themen = Themen(geruest.db, bibliothek.name_von, bibliothek.kennung_von, bildwege)
     # große Bilder (WIKI-80): Regeln aus den Einstellungen an den Bildholer, geöffnete und gelesene Artikel vormerken
     async def artikel_ab(buch: str, stelle: int, anzahl: int) -> tuple[list[str], int]:
         """Die nächsten Artikel eines Buchs in der Reihenfolge der Datei (Steckbriefbilder aller Artikel, WIKI-81)."""
