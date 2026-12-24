@@ -319,7 +319,6 @@
     if (el) el.scrollIntoView({ block: "start" });
     else roller().scrollTop = 0;
     mitlaufen();
-    kopfZeigen();                                 // erst jetzt: in langen Artikeln dauert der Weg hierher länger als die Ruhe des Kopfs
   }
 
   /** Was beim Lesen tatsächlich rollt: am Rechner das Rollfeld des Artikels, am Telefon der Inhalt der Schale (dort
@@ -353,6 +352,7 @@
   }
 
   function springen(ziel: string) {
+    kopfZeigen();                                 // der Kopf mit dem Knopf Inhalt bleibt für den nächsten Sprung stehen
     if (laedt) return;                            // die Abschnitte gehören noch zum vorigen Artikel
     if (ziel === anker) zurStelle();              // noch einmal derselbe Abschnitt: die Adresse ändert sich nicht
     else gehe(lesenZiel(buchKennung, pfad, { frage, abschnitt, weg, buch: suchbuch, nur: nurSuchbuch }, ziel), true);
