@@ -3,7 +3,7 @@
   // Lesestand, Steckbrief rechts im Text. Weg: /lesen/<buch>/<pfad>?frage=&abschnitt=&anker=&notiz=. Bücher ohne eigenes
   // Lesedesign zeigen ihre Seite unverändert (Originalansicht). Verweise im Text bleiben in der App.
   import Buchmarke from "../teile/Buchmarke.svelte";
-  import { gehe, navigation, seitenFehler } from "appkern-oberflaeche";
+  import { beiRueckkehr, gehe, kopfZeigen, navigation, seitenFehler, toast, verlaufseintrag, zurueck } from "appkern-oberflaeche";
   import { tick, untrack } from "svelte";
   import { bezeichnung, bibliothek, bibliothekLaden, buch as buchVon, datum, hauptbuch, zahl } from "../lib/bibliothek.svelte";
   import { artikelHolen, artikelstandHolen, artikelUebersetzen, stellenstandHolen, stelleUebersetzen, zufallHolen,
@@ -12,6 +12,7 @@
   import { ANSICHTEN, ansichtMerken, leseansicht } from "../lib/ansicht.svelte";
   import type { Artikel } from "../lib/typen";
   import { lesen, lesenZiel, suchen, verweisZiel } from "../lib/ziele";
+  import { rollflaeche, standHolen, standMerken } from "../lib/rueckkehr";
   import { Auswahl } from "appkern-oberflaeche";
   import { kopieren } from "appkern-oberflaeche";
   import { RUECKMELDUNG_MS, zitatMitHerkunft } from "../lib/zitat";
@@ -79,6 +80,9 @@
   const abschnitt = $derived(zusatz.get("abschnitt") ?? "");
   const weg = $derived(zusatz.get("weg") ?? "");
   const anker = $derived(zusatz.get("anker") ?? "");
+  // wo gesucht wurde (Quelle, nur in ihr), für den Weg zurück zu allen Treffern (WIKI-111)
+  const suchbuch = $derived(zusatz.get("suchbuch") ?? "");
+  const nurSuchbuch = $derived(zusatz.get("nur") === "1");
   const notizZiel = $derived(zusatz.get("notiz") ?? "");
   const buch = $derived(buchVon(buchKennung));
   const zeigeOriginal = $derived(!!artikel && (artikel.darstellung === "original" || original));
@@ -125,35 +129,62 @@
     const b = buchKennung, p = pfad;
     if (!b || !p) return;
     const abruf = new AbortController();
+    neuerVersuch?.abort();
     untrack(() => laden(b, p, abruf.signal));
-    return () => abruf.abort();
+    return () => {
+      abruf.abort();
+      neuerVersuch?.abort();
+    };
   });
 
   async function laden(b: string, p: string, signal: AbortSignal) {
     laedt = true;
+    gelesenAn = "";                               // bis der neue Artikel steht, gehört das Rollen zu keinem Eintrag
     probe = null;
     fehler = "";
     original = false;
     blatt = null;
     textwahl = null;
     bilder = null;
+    inhaltTafel = false;
     filterText = zusatz.get("filter") ?? "";      // aus dem Pfad: die Startseite gefiltert auf eine Rubrik
     void bibliothekLaden();
     ue = null;
     try {
       // Artikel und Stand der Übersetzung zugleich: will dieses Gerät Deutsch und liegt sie ab, steht sie gleich da
       const [neu, stand] = await Promise.all([artikelHolen(b, p, signal), artikelstandHolen(b, p, signal).catch(() => null)]);
+      if (signal.aborted) return;
       quelle = neu;
       ue = neu.darstellung !== "lesedesign" ? null
         : neu.pfad === p ? stand : await artikelstandHolen(b, neu.pfad, signal).catch(() => null);   // Weiterleitung
+      if (signal.aborted) return;
       await zeigen(ue?.zustand === "fertig" && ue.uebersetzung && deutsch.an ? uebersetzt(neu, ue.uebersetzung) : neu);
-      zurStelle();
+      if (!signal.aborted) einrollen();
     } catch (f) {
-      if (!signal.aborted) fehler = seitenFehler(f);
+      if (signal.aborted) return;
+      artikel = quelle = null;                    // der vorige Artikel gehört nicht zu dieser Adresse (WIKI-110)
+      navigation.titel = "";
+      fehler = grund(f);
     } finally {
       if (!signal.aborted) laedt = false;
     }
   }
+
+  /** Warum etwas nicht ging; antwortet die App nicht, sagt `seitenFehler` nichts (das zeigt sonst die Schale). */
+  const grund = (f: unknown) => seitenFehler(f) || "Die App antwortet gerade nicht.";
+
+  /** Etwas am gezeigten Artikel ging nicht (Merken, Notiz, Zufall): kurz melden, der Artikel bleibt stehen. */
+  const meldeFehler = (was: string, f: unknown) => toast(`${was} ging nicht: ${grund(f)}`, "warn");
+
+  // Noch einmal laden: von Hand, und von selbst, sobald die App nach einem Ausfall wieder antwortet
+  let neuerVersuch: AbortController | null = null;
+  function nochmalLaden() {
+    if (!buchKennung || !pfad) return;
+    neuerVersuch?.abort();
+    neuerVersuch = new AbortController();
+    void laden(buchKennung, pfad, neuerVersuch.signal);
+  }
+  $effect(() => beiRueckkehr(() => { if (fehler && !artikel) nochmalLaden(); }));
 
   /** Einen Artikel zeigen (Original oder Übersetzung) und seinen Text aufbereiten: Code färben, Knöpfe, Symbole,
    *  Fassungen; danach stehen auch die Markierungen der Notizen. */
@@ -173,6 +204,7 @@
       symboleAnbringen(text);
     }
     await Promise.all([bibliothekLaden(), meinsLaden(), themenLaden()]);   // Buch (sein Name), Meins und Themen des Kontos
+    if (artikel !== a) return;                                // inzwischen steht ein anderer da
     const aufDerSeite = artikelEl ? fassungenAus(artikelEl) : null;
     meineFassung = aufDerSeite && buch ? (meins.vorlieben[`fassung:${buch.name}`] ?? fassungGemerkt(buch.name)) : "";
     fassungen = aufDerSeite && buch
@@ -241,8 +273,20 @@
   $effect(() => {
     void anker;
     void notizZiel;
-    if (untrack(() => artikel && !laedt)) untrack(zurStelle);
+    if (untrack(() => artikel && !laedt)) untrack(einrollen);
   });
+
+  // Wo man las (WIKI-108): die Rollposition gehört zum Eintrag des Verlaufs. Kommt man mit Zurück wieder, steht der Artikel
+  // dort, wo man war; ein neuer Weg zum Artikel beginnt an seiner Stelle oder oben.
+  let gelesenAn = "";
+  function einrollen() {
+    const hier = verlaufseintrag();
+    const roll = hier === gelesenAn ? undefined : standHolen<{ roll: number }>(hier).roll;
+    gelesenAn = hier;
+    if (roll === undefined) return zurStelle();
+    roller().scrollTop = roll;
+    mitlaufen();
+  }
 
   function ueberschrift(titel: string): HTMLElement | null {
     const gesucht = titel.trim().toLowerCase();
@@ -280,9 +324,7 @@
   /** Was beim Lesen tatsächlich rollt: am Rechner das Rollfeld des Artikels, am Telefon der Inhalt der Schale (dort
    *  wächst das Rollfeld mit). Eine Stelle für Lesestand, Mitlauf und Sprünge. */
   function roller(): HTMLElement {
-    let el: HTMLElement | null = rollfeld ?? null;
-    while (el && !(/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight)) el = el.parentElement;
-    return el ?? (document.scrollingElement as HTMLElement);
+    return rollflaeche(rollfeld);
   }
 
   // Rollen hören, wo immer es geschieht (Scroll-Ereignisse steigen nicht auf; im Einfangen kommen sie an)
@@ -306,10 +348,14 @@
     aktiv = jetzt;
     const weit = r.scrollHeight - r.clientHeight;
     anteil = weit > 0 ? Math.min(1, r.scrollTop / weit) : 1;
+    if (gelesenAn && gelesenAn === verlaufseintrag()) standMerken({ roll: r.scrollTop }, gelesenAn);
   }
 
   function springen(ziel: string) {
-    gehe(lesenZiel(buchKennung, pfad, { frage, abschnitt, weg }, ziel), true);
+    kopfZeigen();                                 // der Kopf mit dem Knopf Inhalt bleibt für den nächsten Sprung stehen
+    if (laedt) return;                            // die Abschnitte gehören noch zum vorigen Artikel
+    if (ziel === anker) zurStelle();              // noch einmal derselbe Abschnitt: die Adresse ändert sich nicht
+    else gehe(lesenZiel(buchKennung, pfad, { frage, abschnitt, weg, buch: suchbuch, nur: nurSuchbuch }, ziel), true);
   }
 
   /** Verweise im Text bleiben in der App; Orte und Online-Verweise gibt es im Text nicht (stehen in "Über"). Eine
@@ -626,7 +672,8 @@
 
   /** Diesen Text unter der Kennung des Artikels vorlesen (der Satz läuft im Text mit); im Tippen aufrufen. */
   function vorlesenMit(inhalt: string) {
-    if (inhalt) void vorleser.starten(vorleseKennung, "/vorlesen", { sprache: textSprache || "de", text: inhalt });
+    if (!inhalt) return toast("Hier gibt es keinen Text zum Vorlesen.");
+    void vorleser.starten(vorleseKennung, "/vorlesen", { sprache: textSprache || "de", text: inhalt });
   }
 
   // Menü per Rechtsklick im Inhalt (WIKI-107): an einem Abschnitt ihn vorlesen, ab ihm, alles, hinspringen, den Verweis
@@ -691,7 +738,7 @@
       if (eintrag) await vergessen(eintrag.id);
       else await merken(artikel.buch, artikel.pfad, artikel.titel, artikel.bild);
     } catch (f) {
-      fehler = seitenFehler(f);
+      meldeFehler("Merken", f);
     }
   }
 
@@ -815,7 +862,7 @@
                             ...recherchiert });
       if (mitBlatt) blatt = { notiz: n, entwurf: null, schreiben: true };
     } catch (f) {
-      fehler = seitenFehler(f);
+      meldeFehler(mitBlatt ? "Notiz" : "Markieren", f);
     }
   }
 
@@ -827,7 +874,7 @@
     try {
       for (const n of markiert.filter((x) => !x.text.trim())) await notizLoeschen(n.id);
     } catch (f) {
-      fehler = seitenFehler(f);
+      meldeFehler("Entfernen", f);
     }
     const mitText = markiert.find((x) => x.text.trim());
     if (mitText) notizZeigen(mitText);
@@ -897,7 +944,7 @@
       const medien = await medienImArtikel(artikel.buch, artikel.pfad);
       bilder = { medien, start: Math.max(0, medien.findIndex((m) => m.bild === quelle)) };
     } catch (f) {
-      fehler = seitenFehler(f);
+      meldeFehler("Bild zeigen", f);
     }
   }
 
@@ -916,7 +963,8 @@
     if (e.ctrlKey || e.metaKey || e.altKey || artikel?.darstellung !== "lesedesign" || zeigeOriginal) return;
     const ziel = e.target as HTMLElement | null;
     if (ziel?.closest("input, textarea, select, [contenteditable]")) return;
-    if (e.key === "Escape" && nurBlatt && !blatt && !bilder && !menue) { ansichtMerken("a"); e.preventDefault(); }
+    if (e.key === "Escape" && inhaltTafel && !menue) { inhaltTafel = false; e.preventDefault(); }
+    else if (e.key === "Escape" && nurBlatt && !blatt && !bilder && !menue) { ansichtMerken("a"); e.preventDefault(); }
     else if ((e.key === "f" || e.key === "F") && !e.shiftKey) { ansichtMerken(nurBlatt ? "a" : "c"); e.preventDefault(); }
   }
   const rahmenAdresse = $derived(zeigeOriginal && artikel?.original
@@ -952,12 +1000,18 @@
     if (rahmenAdresse && ort !== ortVon(rahmenAdresse)) gehe(lesenWeg(e.data.ort), true);
   }
 
+  /** Zu allen Treffern: kam man von dort, zurück an dieselbe Stelle der Liste; sonst dieselbe Suche neu (WIKI-111). */
+  function alleTreffer() {
+    if (standHolen<{ ausSuche: boolean }>().ausSuche) zurueck("suche");
+    else suchen(frage, suchbuch, nurSuchbuch);
+  }
+
   async function zufall() {
     try {
       const z = await zufallHolen(buchKennung);
       lesen(z.buch, z.pfad);
     } catch (f) {
-      fehler = seitenFehler(f);
+      meldeFehler("Zufall", f);
     }
   }
 
@@ -969,6 +1023,17 @@
     for (let i = alle.findIndex((a) => a.anker === aktiv); i >= 0; i--) if (alle[i].ebene <= INHALT_BIS_EBENE) return alle[i].anker;
     return "";
   });
+  // Inhalt auf Abruf (WIKI-109): wo die Spalte links keinen Platz hat, am Telefon als Knopf im Kopf der Schale, in schmalen
+  // Fenstern bei den Werkzeugen (nachschlag.css zeigt ihn dort)
+  $effect(() => {
+    void pfad;                                    // jeder Ortswechsel leert die Knöpfe im Kopf
+    if (!geraet.mobil || !inhalt.length || !mitRand) return;
+    navigation.aktionen = inhaltKnopf;
+    return () => { if (navigation.aktionen === inhaltKnopf) navigation.aktionen = null; };
+  });
+  function danebenTippen(e: PointerEvent) {
+    if (inhaltTafel && !menue && !(e.target as Element).closest?.(".inhalt-tafel, .inhalt-schalter, .kontextmenue")) inhaltTafel = false;
+  }
   const indexAktiv = $derived(inhalt.findIndex((a) => a.anker === aktivImInhalt));
 
   // Die Inhaltsleiste rollt für sich (HELF-543): beim Lesen hält sie den aktiven Eintrag im Blick. Erst wenn er aus dem
@@ -993,10 +1058,34 @@
   });
 </script>
 
+{#snippet inhaltKnopf()}
+  <button class="knopf still inhalt-schalter" class:an={inhaltTafel} title="Inhalt: zu einem Abschnitt springen" aria-label="Inhalt"
+          aria-expanded={inhaltTafel} onclick={() => (inhaltTafel = !inhaltTafel)}><i class="fa-solid fa-list"></i></button>
+{/snippet}
+{#snippet tafel()}
+  <nav class="inhalt-tafel" aria-label="Inhalt">
+    <ol>
+      {#each inhalt as a, i (a.anker)}
+        <li class:unter={a.ebene > 2} class:aktiv={a.anker === aktivImInhalt}>
+          <a href="#{a.anker}" onclick={(e) => { e.preventDefault(); inhaltTafel = false; springen(a.anker); }}
+             oncontextmenu={(e) => inhaltMenue(e, a, () => (inhaltTafel = false))}>
+            {#if a.ebene === 2}<span class="nr">{nummern[i]}</span>{/if}{a.titel}</a>
+        </li>
+      {/each}
+    </ol>
+  </nav>
+{/snippet}
 <div class="inhalt-stufe" class:nur-blatt={nurBlatt} data-schrift="klein">
 {#if fehler && !artikel}
   <div class="seiten-kopf"><h1>Artikel</h1></div>
-  <div class="rollfeld"><div class="karte"><div class="fehlertext">{fehler}</div></div></div>
+  <div class="rollfeld"><div class="karte ladefehler">
+    <p><b>"{pfad.replaceAll("_", " ")}" ließ sich nicht laden.</b></p>
+    <div class="fehlertext">{fehler}</div>
+    <div class="knopfreihe">
+      <button class="knopf primaer" disabled={laedt} onclick={nochmalLaden}><i class="fa-solid fa-rotate-right"></i>Erneut versuchen</button>
+      <button class="knopf" onclick={() => zurueck("start")}><i class="fa-solid fa-chevron-left"></i>Zurück</button>
+    </div>
+  </div></div>
 {:else if !artikel}
   <div class="laden">Lädt ...</div>
 {:else}
@@ -1023,6 +1112,9 @@
       {/if}</nav>
     <h1 class:code-titel={artikel.titelart === "code"}>{artikel.titel}</h1>
     <div class="werkzeuge">
+      {#if mitRand && inhalt.length && !geraet.mobil}
+        <span class="inhalt-wahl">{@render inhaltKnopf()}{#if inhaltTafel}{@render tafel()}{/if}</span>
+      {/if}
       <button class="knopf" class:an={!!eintrag} title={eintrag ? "Vom Merkzettel nehmen" : "Auf den Merkzettel"} onclick={merkenUmschalten}>
         <i class="fa-{eintrag ? 'solid' : 'regular'} fa-bookmark"></i><span class="wort">{eintrag ? "Gemerkt" : "Merken"}</span></button>
       <button class="knopf" title="Notiz zum ganzen Artikel; für eine Stelle den Text markieren" onclick={notizZumArtikel}>
@@ -1098,7 +1190,7 @@
       <span>Gefunden zu <span class="frage">"{frage}"</span>{abschnitt ? ` im Abschnitt ${abschnitt}` : ""}</span>
       <span class="weg">{weg === "bedeutung" ? "Bedeutung" : "Index"}</span>
       {#if abschnitt}<button class="knopf still" onclick={zurStelle}><i class="fa-solid fa-arrow-down"></i>Zur Stelle</button>{/if}
-      <button class="knopf still" onclick={() => suchen(frage)}><i class="fa-solid fa-list"></i>Alle Treffer</button>
+      <button class="knopf still" onclick={alleTreffer}><i class="fa-solid fa-list"></i>Alle Treffer</button>
     </div>
   {/if}
   {#if artikel.darstellung === "uebersicht" && !original}
@@ -1281,7 +1373,7 @@
     {#if nurBlatt}
       <!-- Ansicht C: schmaler Kopf mit dem Lesestand als Linie, Werkzeuge schwebend unten, Inhalt als Tafel -->
       <header class="ruhe-kopf">
-        <button class="rund" title="Zurück" onclick={() => history.back()}><i class="fa-solid fa-arrow-left"></i></button>
+        <button class="rund" title="Zurück" onclick={() => zurueck("start")}><i class="fa-solid fa-arrow-left"></i></button>
         <span class="titel" class:code-titel={artikel.titelart === "code"}>{artikel.titel}</span>
         <span class="buch"><Buchmarke kennung={artikel.buch} symbol={false} /></span>
         {#if aufDeutsch}<span class="pille-uebersetzt" title="Von uns übersetzt; Code, Namen und Zahlen unverändert"><i class="fa-solid fa-language"></i>übersetzt</span>{/if}
@@ -1290,22 +1382,10 @@
         </div>
         <span class="fortschritt" style:width="{Math.round(anteil * 100)}%"></span>
       </header>
-      {#if inhaltTafel && inhalt.length}
-        <nav class="inhalt-tafel" aria-label="Inhalt">
-          <ol>
-            {#each inhalt as a, i (a.anker)}
-              <li class:unter={a.ebene > 2} class:aktiv={a.anker === aktivImInhalt}>
-                <a href="#{a.anker}" onclick={(e) => { e.preventDefault(); inhaltTafel = false; springen(a.anker); }}
-                   oncontextmenu={(e) => inhaltMenue(e, a, () => (inhaltTafel = false))}>
-                  {#if a.ebene === 2}<span class="nr">{nummern[i]}</span>{/if}{a.titel}</a>
-              </li>
-            {/each}
-          </ol>
-        </nav>
-      {/if}
+      {#if inhaltTafel && inhalt.length}{@render tafel()}{/if}
       <div class="schwebeleiste" role="toolbar" aria-label="Werkzeuge">
         {#if inhalt.length}
-          <button class="knopf still" class:an={inhaltTafel} onclick={() => (inhaltTafel = !inhaltTafel)}><i class="fa-solid fa-list"></i><span class="wort">Inhalt</span></button>
+          <button class="knopf still inhalt-schalter" class:an={inhaltTafel} onclick={() => (inhaltTafel = !inhaltTafel)}><i class="fa-solid fa-list"></i><span class="wort">Inhalt</span></button>
         {/if}
         <VorleseKnopf kennung={vorleseKennung} beschriftung={geraet.mobil ? "" : "Vorlesen"} titel={vorleseHinweis}
                       daten={{ sprache: textSprache || "de" }} text={() => (text ? vorlesetext(text, "alles", "") : "")} />
@@ -1325,11 +1405,12 @@
     {/if}
   {/if}
 {/if}
-{#if bibliothek.meldung && !artikel}<div class="fehlertext">{bibliothek.meldung}</div>{/if}
+{#if geraet.mobil && mitRand && inhaltTafel && inhalt.length}{@render tafel()}{/if}
+{#if bibliothek.meldung && !artikel && !fehler}<div class="fehlertext">{bibliothek.meldung}</div>{/if}
 </div>
 
 <svelte:document onselectionchange={auswahlGeaendert} />
-<svelte:window onmessage={rahmenNachricht} onkeydown={fokusTaste} />
+<svelte:window onmessage={rahmenNachricht} onkeydown={fokusTaste} onpointerdown={danebenTippen} />
 {#if menue}
   <Kontextmenue x={menue.x} y={menue.y} titel={menue.titel} punkte={menue.punkte} onzu={() => (menue = null)} />
 {/if}

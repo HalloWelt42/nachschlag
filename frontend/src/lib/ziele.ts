@@ -6,6 +6,8 @@ export interface Herkunft {
   frage?: string;
   abschnitt?: string;
   weg?: string;
+  buch?: string;                // Quelle, aus der gesucht wurde, und ob nur in ihr: für den Weg zurück zu allen Treffern
+  nur?: boolean;
   notiz?: string;               // zu dieser Notiz springen (aus der Seite Notizen)
 }
 
@@ -14,6 +16,8 @@ export function lesenZiel(buch: string, pfad: string, herkunft: Herkunft = {}, a
   if (herkunft.frage) p.set("frage", herkunft.frage);
   if (herkunft.abschnitt) p.set("abschnitt", herkunft.abschnitt);
   if (herkunft.weg) p.set("weg", herkunft.weg);
+  if (herkunft.buch) p.set("suchbuch", herkunft.buch);
+  if (herkunft.buch && herkunft.nur) p.set("nur", "1");
   if (herkunft.notiz) p.set("notiz", herkunft.notiz);
   if (anker) p.set("anker", anker);
   const zusatz = p.toString();

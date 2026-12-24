@@ -6,8 +6,8 @@
   // dazu, sobald die Übersetzung da ist; sie steht sichtbar über den Treffern und lässt sich ändern.
   // Suchkorrektur (WIKI-41, Punkt 9): sonst "Meintest du ...?" (aus dem Wortschatz), ohne Treffer sucht die Seite gleich mit der
   // Korrektur (?statt=) und sagt das; "Doch nach ... suchen" (?genau=1) sucht ohne Korrektur.
-  import { gehe, navigation, seitenFehler } from "appkern-oberflaeche";
-  import { onDestroy, untrack } from "svelte";
+  import { gehe, Nachladen, navigation, seitenFehler, verlaufseintrag } from "appkern-oberflaeche";
+  import { onDestroy, tick, untrack } from "svelte";
   import Suchfeld from "../teile/Suchfeld.svelte";
   import Buchmarke from "../teile/Buchmarke.svelte";
   import Wahlzeichen from "../teile/Wahlzeichen.svelte";
@@ -16,12 +16,14 @@
   import { artikelHolen, korrekturHolen, sucheHolen, uebersetzungHolen, uebersetzungKorrigieren, type Uebersetzung } from "../lib/schnittstelle";
   import type { Artikel, Buch, Suchergebnis, Treffer } from "../lib/typen";
   import { lesen, suchen } from "../lib/ziele";
+  import { rollflaeche, standHalten, standHolen, standMerken } from "../lib/rueckkehr";
+  import { neueTreffer, ohneDoppelte } from "../lib/treffer";
   import { gesuchtMelden } from "../lib/meins.svelte";
   import { istCode } from "../lib/code";
 
   const JE_BUCH = 5;                          // Treffer je Buch in der Übersicht über alle Bücher
   const IM_KONTEXT = 10;                      // im Buch, aus dem gesucht wurde
-  const NUR_EIN_BUCH = 40;                    // "nur in diesem Buch"
+  const NUR_EIN_BUCH = 40;                    // "nur in diesem Buch": so viele je Abschnitt, der Rest beim Rollen (WIKI-112)
 
   interface Stand {
     stand: "sucht" | "fertig" | "fehler";
@@ -29,14 +31,17 @@
     ms: number;
     original?: Suchergebnis;
     uebersetzt?: Suchergebnis;
+    /** beim Rollen nachgeladene Treffer, hinter den ersten */
+    mehr?: Treffer[];
+    /** ab hier geht es weiter, je Weg (die Frage selbst, ihre Übersetzung); null: zu Ende */
+    weiter?: { original?: number | null; uebersetzt?: number | null };
   }
 
   /** Beide Antworten eines Buchs zusammen: die Treffer der Übersetzung zuerst, jede Seite einmal. */
   function gemischt(st: Stand): Stand {
     const teile = [st.uebersetzt, st.original].filter((e): e is Suchergebnis => !!e);
     if (!teile.length) return st;
-    const gesehen = new Set<string>();
-    const treffer = teile.flatMap((e) => e.treffer).filter((t) => !gesehen.has(t.pfad) && !!gesehen.add(t.pfad));
+    const treffer = ohneDoppelte([...teile.flatMap((e) => e.treffer), ...(st.mehr ?? [])]);
     const basis = st.original ?? teile[0];
     return { ...st, ergebnis: { ...basis, treffer, index_gesamt: Math.max(...teile.map((e) => e.index_gesamt)) } };
   }
@@ -94,7 +99,7 @@
       if (lauf?.schluessel !== schluessel) {
         lauf?.abruf.abort();
         lauf = { schluessel, abruf: new AbortController() };
-        void alleFragen(f, buecher, k, n, lauf.abruf.signal);
+        if (!wiederherstellen(schluessel, k, n, lauf.abruf.signal)) void alleFragen(f, buecher, k, n, lauf.abruf.signal);
       } else {
         const neu = buecher.filter((b) => !staende[b]);
         if (neu.length) void dazuFragen(f, neu, buecher, k, n, lauf.abruf.signal);
@@ -103,17 +108,81 @@
   });
   onDestroy(() => lauf?.abruf.abort());
 
+  // --- Wiederkommen (WIKI-111): Treffer, Filter und Stelle gehören zum Eintrag des Verlaufs. Mit Zurück aus einem Artikel
+  // steht die Seite wie verlassen da, ohne neu zu suchen; was beim Verlassen noch offen war, wird nachgeholt ---
+  interface Gemerkt {
+    aus: string[]; spalte: "treffer" | "quellen"; roll: number;
+    treffer: { schluessel: string; staende: Record<string, Stand>; gewaehlt: Treffer | null; vorschau: Artikel | null;
+               uebersetzung: Uebersetzung | null; uebersetzungGrund: string; meintest: string; nachgeliefert: number | null };
+  }
+  let liste = $state<HTMLElement>();
+  let gemerktAn = "";                         // der Eintrag, zu dem Treffer und Rollen gerade gehören
+
+  // Filter und Reiter vor der ersten Suche, damit sie gleich die richtigen Quellen fragt
+  const vorher = standHolen<Gemerkt>();
+  if (vorher.aus) aus = vorher.aus;
+  if (vorher.spalte) spalte = vorher.spalte;
+  let filterAn = verlaufseintrag();
+  $effect(() => {
+    void navigation.suche;
+    const jetzt = { aus: [...aus], spalte }, hier = verlaufseintrag();
+    const da = standHolen<Gemerkt>(hier);
+    if (hier !== filterAn && da.aus) {          // Zurück zu einer früheren Suche: ihre Filter gelten wieder
+      filterAn = hier;
+      aus = da.aus;
+      spalte = da.spalte ?? "treffer";
+      return;
+    }
+    filterAn = hier;
+    standMerken(jetzt, hier);
+  });
+  $effect(() => {
+    const stand = { staende, gewaehlt, vorschau, uebersetzung, uebersetzungGrund, meintest, nachgeliefert };
+    if (lauf && gemerktAn && gemerktAn === verlaufseintrag()) standHalten({ treffer: { schluessel: lauf.schluessel, ...stand } }, gemerktAn);
+  });
+  function rollenMerken() {
+    if (liste && gemerktAn && gemerktAn === verlaufseintrag()) standMerken({ roll: rollflaeche(liste).scrollTop }, gemerktAn);
+  }
+  $effect(() => {
+    document.addEventListener("scroll", rollenMerken, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", rollenMerken, { capture: true });
+  });
+
+  async function einrollen(roll = 0) {
+    await tick();
+    if (liste) rollflaeche(liste).scrollTop = roll;
+  }
+
+  /** Die Seite, wie sie an diesem Eintrag des Verlaufs stand; falsch, wenn hier noch nichts war (dann wird gesucht). */
+  function wiederherstellen(schluessel: string, k: string, n: boolean, signal: AbortSignal): boolean {
+    gemerktAn = verlaufseintrag();
+    const { treffer, roll } = standHolen<Gemerkt>(gemerktAn);
+    if (treffer?.schluessel !== schluessel) return false;
+    ({ staende, gewaehlt, vorschau, uebersetzung, uebersetzungGrund, meintest, nachgeliefert } = treffer);
+    navigation.titel = `Suche: ${frage}`;
+    void einrollen(roll);
+    const anzahl = anzahlFuer(k, n), buecher = reihenfolge.map((b) => b.kennung);
+    const englisch = englischVon(buecher);
+    if (englisch.length && !uebersetzung && !uebersetzungGrund) void uebersetztFragen(frage, englisch, anzahl, n, signal);
+    const offen = buecher.filter((b) => staende[b]?.stand === "sucht");
+    if (offen.length) void dazuFragen(frage, offen, buecher, k, n, signal);
+    for (const b of buecher) if (staende[b]?.original?.bedeutung_ausstehend) void bedeutungNachliefern(frage, b, anzahl(b), n, signal);
+    return true;
+  }
+
+  /** Nur in einer Quelle wird geblättert: der Anfang fragt ab 0, der Rest kommt beim Rollen. */
+  const abschnittsweise = (n: boolean) => (n ? { ab: 0 } : {});
   const anzahlFuer = (k: string, n: boolean) => (b: string) => n ? NUR_EIN_BUCH : b === k ? IM_KONTEXT : JE_BUCH;
   const englischVon = (buecher: string[]) => buecher.filter((b) => bibliothek.buecher.find((x) => x.kennung === b)?.sprache === "eng");
 
   /** Eine Quelle fragen; ihr Stand steht danach in `staende`. `erste`: die Quelle, deren Treffer zuerst gewählt wird. */
-  async function buchFragen(f: string, b: string, anzahl: (b: string) => number, erste: string, einzige: boolean, signal: AbortSignal) {
+  async function buchFragen(f: string, b: string, anzahl: (b: string) => number, erste: string, einzige: boolean, n: boolean, signal: AbortSignal) {
     const anfang = performance.now();
     try {
-      const original = await sucheHolen(f, { buecher: [b], anzahl: anzahl(b) }, signal);
+      const original = await sucheHolen(f, { buecher: [b], anzahl: anzahl(b), ...abschnittsweise(n) }, signal);
       if (signal.aborted) return;
-      staende = { ...staende, [b]: gemischt({ ...staende[b], stand: "fertig", original, ms: Math.round(performance.now() - anfang) }) };
-      if (original.bedeutung_ausstehend) void bedeutungNachliefern(f, b, anzahl(b), signal);
+      staende = { ...staende, [b]: gemischt({ ...staende[b], stand: "fertig", original, weiter: { ...staende[b]?.weiter, original: original.weiter }, ms: Math.round(performance.now() - anfang) }) };
+      if (original.bedeutung_ausstehend) void bedeutungNachliefern(f, b, anzahl(b), n, signal);
       const ergebnis = staende[b].ergebnis!;
       if (!gewaehlt && ergebnis.treffer[0] && (b === erste || !staende[erste]?.ergebnis?.treffer.length)) void waehlen(ergebnis.treffer[0]);
     } catch (e) {
@@ -128,8 +197,8 @@
     staende = { ...staende, ...Object.fromEntries(neu.map((b) => [b, { stand: "sucht", ergebnis: null, ms: 0 } as Stand])) };
     const anzahl = anzahlFuer(k, n);
     const u = uebersetzung;
-    await Promise.all([...neu.map((b) => buchFragen(f, b, anzahl, buecher[0], false, signal)),
-      ...(u && !gleich(u.text, f) ? englischVon(neu).map((b) => uebersetztIn(u.text, b, anzahl, signal)) : [])]);
+    await Promise.all([...neu.map((b) => buchFragen(f, b, anzahl, buecher[0], false, n, signal)),
+      ...(u && !gleich(u.text, f) ? englischVon(neu).map((b) => uebersetztIn(u.text, b, anzahl, n, signal)) : [])]);
   }
 
   /** Jedes Buch für sich: so steht ein schnelles Buch nicht hinter einem langsamen, und jedes zeigt seinen Stand. */
@@ -144,11 +213,14 @@
     aendern = false;
     meintest = "";
     nachgeliefert = null;
+    mehrFehler = "";
     const englisch = englischVon(buecher);
     const anzahl = anzahlFuer(k, n);
-    const uebersetzt = englisch.length ? uebersetztFragen(f, englisch, anzahl, signal) : Promise.resolve();
-    await Promise.all([uebersetzt, ...buecher.map((b) => buchFragen(f, b, anzahl, buecher[0], buecher.length === 1, signal))]);
+    const uebersetzt = englisch.length ? uebersetztFragen(f, englisch, anzahl, n, signal) : Promise.resolve();
+    await Promise.all([uebersetzt, ...buecher.map((b) => buchFragen(f, b, anzahl, buecher[0], buecher.length === 1, n, signal))]);
     if (signal.aborted) return;
+    const roll = standHolen<Gemerkt>(gemerktAn).roll;     // nach einem Neuladen der Seite: zurück an die Stelle
+    if (roll) void einrollen(roll);
     const summe = Object.values(staende).reduce((x, s) => x + (s.ergebnis?.index_gesamt ?? 0), 0);
     void gesuchtMelden(f, summe);
     if (!genau && !statt) void korrekturAnbieten(f, buecher, summe === 0, signal);
@@ -156,10 +228,10 @@
 
   /** Die Bedeutungssuche antwortete nicht in der kurzen Wartezeit, läuft aber weiter: dieselbe Suche mit `nachliefern`
    *  wartet auf sie und bringt Index und Bedeutung gemischt; die Treffer des Buchs werden ersetzt (WIKI-98). */
-  async function bedeutungNachliefern(f: string, b: string, n: number, signal: AbortSignal) {
+  async function bedeutungNachliefern(f: string, b: string, anzahl: number, n: boolean, signal: AbortSignal) {
     let original: Suchergebnis;
     try {
-      original = await sucheHolen(f, { buecher: [b], anzahl: n, nachliefern: true }, signal);
+      original = await sucheHolen(f, { buecher: [b], anzahl, nachliefern: true, ...abschnittsweise(n) }, signal);
     } catch {
       if (signal.aborted || !staende[b]?.original) return;
       original = { ...staende[b].original!, bedeutung_ausstehend: false, hinweis: "Bedeutungssuche antwortete nicht" };
@@ -189,7 +261,7 @@
   }
 
   /** Die englischen Quellen noch einmal mit der Übersetzung; ohne Leitstelle steht der Grund über den Treffern. */
-  async function uebersetztFragen(f: string, buecher: string[], anzahl: (b: string) => number, signal: AbortSignal) {
+  async function uebersetztFragen(f: string, buecher: string[], anzahl: (b: string) => number, n: boolean, signal: AbortSignal) {
     let u: Uebersetzung;
     try {
       u = await uebersetzungHolen(f, signal);
@@ -204,16 +276,48 @@
     }
     uebersetzung = u;
     if (gleich(u.text, f)) return;
-    await Promise.all(buecher.map((b) => uebersetztIn(u.text, b, anzahl, signal)));
+    await Promise.all(buecher.map((b) => uebersetztIn(u.text, b, anzahl, n, signal)));
   }
 
   /** Eine englische Quelle zusätzlich mit der übersetzten Frage. */
-  async function uebersetztIn(text: string, b: string, anzahl: (b: string) => number, signal: AbortSignal) {
+  async function uebersetztIn(text: string, b: string, anzahl: (b: string) => number, n: boolean, signal: AbortSignal) {
     try {
-      const ergebnis = await sucheHolen(text, { buecher: [b], anzahl: anzahl(b) }, signal);
-      if (!signal.aborted) staende = { ...staende, [b]: gemischt({ ...staende[b], uebersetzt: ergebnis }) };
+      const ergebnis = await sucheHolen(text, { buecher: [b], anzahl: anzahl(b), ...abschnittsweise(n) }, signal);
+      if (signal.aborted) return;
+      staende = { ...staende, [b]: gemischt({ ...staende[b], uebersetzt: ergebnis, weiter: { ...staende[b]?.weiter, uebersetzt: ergebnis.weiter } }) };
     } catch {
       // die Treffer der Frage selbst bleiben
+    }
+  }
+
+  // --- Nachladen in einer Quelle (WIKI-112): beim Rollen die nächsten Stellen des Index, bis nichts mehr kommt ---
+  let laedtMehr = $state(false);
+  let mehrFehler = $state("");
+  const gibtMehr = (st: Stand | undefined) => st?.weiter?.original != null || st?.weiter?.uebersetzt != null;
+
+  async function mehrLaden(b: string) {
+    const signal = lauf?.abruf.signal;
+    if (!signal || laedtMehr) return;
+    laedtMehr = true;
+    mehrFehler = "";
+    try {
+      let neu = 0;
+      while (!neu && gibtMehr(staende[b])) {          // ein Abschnitt aus lauter schon Gezeigtem zählt nicht
+        const { original, uebersetzt } = staende[b].weiter!;
+        const [o, u] = await Promise.all([
+          original == null ? null : sucheHolen(frage, { buecher: [b], anzahl: NUR_EIN_BUCH, wege: "index", ab: original }, signal),
+          uebersetzt == null || !uebersetzung ? null
+            : sucheHolen(uebersetzung.text, { buecher: [b], anzahl: NUR_EIN_BUCH, wege: "index", ab: uebersetzt }, signal)]);
+        if (signal.aborted) return;
+        const dazu = neueTreffer(staende[b].ergebnis?.treffer ?? [], [...(u?.treffer ?? []), ...(o?.treffer ?? [])]);
+        neu = dazu.length;
+        staende = { ...staende, [b]: gemischt({ ...staende[b], mehr: [...(staende[b].mehr ?? []), ...dazu],
+                                                weiter: { original: o?.weiter ?? null, uebersetzt: u?.weiter ?? null } }) };
+      }
+    } catch (f) {
+      if (!signal.aborted) mehrFehler = seitenFehler(f) || "Die App antwortet gerade nicht.";
+    } finally {
+      laedtMehr = false;
     }
   }
 
@@ -238,8 +342,10 @@
     }
   }
 
-  function oeffnen(t: Treffer) {
-    lesen(t.buch, t.pfad, { frage, abschnitt: abschnittFuer(t.abschnitt), weg: t.wege.includes("bedeutung") ? "bedeutung" : "index" });
+  function oeffnen(t: Treffer, anker = "") {
+    rollenMerken();                           // das letzte Rollen kann noch unterwegs sein
+    lesen(t.buch, t.pfad, { frage, abschnitt: anker ? "" : abschnittFuer(t.abschnitt), weg: t.wege.includes("bedeutung") ? "bedeutung" : "index", buch: kontext, nur }, anker);
+    standMerken({ ausSuche: true });          // am Eintrag des Artikels: "Alle Treffer" geht hierher zurück
   }
 
   function umschalten(kennung: string) {
@@ -343,7 +449,7 @@
     </div>
   </aside>
 
-  <div class="rollfeld" style="padding: 0">
+  <div class="rollfeld" style="padding: 0" bind:this={liste}>
     <div class="ergebnisse">
       {#if fehler}<div class="fehlertext">{fehler}</div>{/if}
       {#if !frage}<p class="leer-hinweis">Oben eine Frage oder einen Begriff eingeben.</p>{/if}
@@ -400,6 +506,10 @@
                 <span class="zeilen"><span class="z1"></span><span class="z2"></span><span class="z3"></span></span></div>
             {/each}
           {/if}
+          {#if nur && st?.stand === "fertig" && st.ergebnis}
+            <Nachladen geladen={st.ergebnis.treffer.length} weiter={gibtMehr(st)} laedt={laedtMehr} fehler={mehrFehler}
+                       einheit="Treffer geladen" onmehr={() => mehrLaden(b.kennung)} />
+          {/if}
         </section>
       {/each}
       {#if ohneTreffer.length}
@@ -421,7 +531,7 @@
           <div class="fund-etikett"><i class="fa-solid fa-list"></i>Abschnitte</div>
           <div class="abschnitte">
             {#each vorschau.abschnitte.filter((a) => a.ebene === 2) as a (a.anker)}
-              <button class:treff={a.titel === t.abschnitt} onclick={() => lesen(t.buch, t.pfad, { frage }, a.anker)}>
+              <button class:treff={a.titel === t.abschnitt} onclick={() => oeffnen(t, a.anker)}>
                 <span>{a.titel}</span>{#if a.titel === t.abschnitt}<span class="weg-marke bedeutung">Fundstelle</span>{/if}</button>
             {/each}
           </div>

@@ -156,6 +156,7 @@ export interface Suchergebnis {
   bedeutung_angebunden: boolean;
   zeiten: { index_ms: number; bedeutung_ms: number | null };
   index_gesamt: number;
+  weiter: number | null;                  // beim Blättern (ab): die nächste Stelle; null: das war alles (WIKI-112)
 }
 
 export interface Vorschlag {

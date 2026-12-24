@@ -27,10 +27,11 @@ export const vorschlaegeHolen = (anfang: string, buecher: string[] = [], anzahl 
   hole<Vorschlag[]>(`/vorschlaege?${abfrage({ anfang, buecher, anzahl })}`, { signal });
 
 export const sucheHolen = (frage: string, optionen: { buecher?: string[]; wege?: "beide" | "bedeutung" | "index"; anzahl?: number;
-                                                     nachliefern?: boolean } = {},
+                                                     nachliefern?: boolean; ab?: number } = {},
                            signal?: AbortSignal) =>
   hole<Suchergebnis>(`/suche?${abfrage({ frage, buecher: optionen.buecher ?? [], wege: optionen.wege ?? "beide",
-                                         anzahl: optionen.anzahl ?? 20, ...(optionen.nachliefern ? { nachliefern: "true" } : {}) })}`,
+                                         anzahl: optionen.anzahl ?? 20, ...(optionen.nachliefern ? { nachliefern: "true" } : {}),
+                                         ...(optionen.ab === undefined ? {} : { ab: optionen.ab }) })}`,
                      { signal });
 
 // --- Übersetzte Suche (WIKI-40): Frage für englische Quellen, gemerkt; die Korrektur des Nutzers gilt ---

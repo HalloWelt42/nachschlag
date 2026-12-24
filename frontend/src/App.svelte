@@ -1,7 +1,7 @@
 <script lang="ts">
   // Die Bereiche von Nachschlag in der gemeinsamen Schale; die Suche steht in der Mitte des Kopfs. Am Telefon als Reiter
   // Start, Stöbern, Merkzettel und Themen (Entwurf telefon-merkzettel.html), alles andere unter Mehr.
-  import { Schale, Schnittstelle, sitzung, type Bereich, type EinstellungsReiter } from "appkern-oberflaeche";
+  import { Schale, Schnittstelle, sitzung, toast, vorleser, type Bereich, type EinstellungsReiter } from "appkern-oberflaeche";
   import Bildholer from "./seiten/Bildholer.svelte";
   import Bibliothek from "./seiten/Bibliothek.svelte";
   import Lesen from "./seiten/Lesen.svelte";
@@ -32,18 +32,24 @@
     if (sitzung.angemeldet) regalLaden().catch(() => {});
   });
 
+  // Warum das Vorlesen nicht ging oder abbrach (WIKI-113): kurz als Meldung; der Knopf ist danach wieder frei
+  const VORLESEFEHLER_MS = 8000;
+  $effect(() => {
+    if (vorleser.fehler) toast(vorleser.fehler, "warn", VORLESEFEHLER_MS);
+  });
+
   // eigener Reiter in den Einstellungen: der Stand des Bildholers (WIKI-80); seine Regeln stehen im erzeugten Reiter Bilder
   const einstellungen: EinstellungsReiter[] = [{ schluessel: "bildholer", titel: "Bildholer", seite: Bildholer }];
   // gegliedert wie in den Entwürfen (WIKI-22): Lesen, Meins, dann App mit der Schnittstelle vor den Teilen des Appkerns
   const bereiche: Bereich[] = [
     { gruppe: "Lesen", schluessel: "start", titel: "Start", symbol: "fa-house", seite: Start, reiter: true, hinweis: "Suchen, stöbern, die Quellen der Bibliothek" },
-    { gruppe: "Lesen", schluessel: "lesen", titel: "Artikel", symbol: "fa-book-open", seite: Lesen, reiter: true, hinweis: "Der zuletzt geöffnete Artikel" },
+    { gruppe: "Lesen", schluessel: "lesen", titel: "Artikel", symbol: "fa-book-open", seite: Lesen, reiter: true, zurueck: "start", hinweis: "Der zuletzt geöffnete Artikel" },
     { gruppe: "Lesen", schluessel: "suche", titel: "Suche", symbol: "fa-magnifying-glass", seite: Suche, reiter: true, hinweis: "Alle Treffer zu einer Frage" },
     { gruppe: "Lesen", schluessel: "stoebern", titel: "Stöbern", symbol: "fa-shuffle", seite: Stoebern, reiter: false,
       hinweis: "Zufallsfunde, Entdeckungspfad und Blättern wie im Buch" },
-    { gruppe: "Lesen", schluessel: "kategorien", titel: "Kategorien", kurz: "Kategorie", symbol: "fa-shapes", seite: Kategorien, reiter: false,
+    { gruppe: "Lesen", schluessel: "kategorien", titel: "Kategorien", kurz: "Kategorie", symbol: "fa-shapes", seite: Kategorien, reiter: false, zurueck: "kategorien",
       hinweis: "Die Artikel aller Bücher in Kategorien, je Art ein Katalog" },
-    { gruppe: "Lesen", schluessel: "register", titel: "Tags", symbol: "fa-tags", seite: Register, reiter: false,
+    { gruppe: "Lesen", schluessel: "register", titel: "Tags", symbol: "fa-tags", seite: Register, reiter: false, zurueck: "register",
       hinweis: "Schlagwörter und Autoren der Frage-Antwort-Quellen" },
     { gruppe: "Lesen", schluessel: "medien", titel: "Medien", symbol: "fa-images", seite: Medien, reiter: false,
       hinweis: "Bilder zu einem Begriff aus den Artikeln der Quellen, groß ansehen" },
@@ -55,9 +61,9 @@
       hinweis: "Gemerkte Seiten mit Lesestand, auf allen Geräten", zahl: () => meins.merkzettel.length },
     { gruppe: "Meins", schluessel: "notizen", titel: "Notizen", symbol: "fa-note-sticky", seite: Notizen, reiter: false,
       hinweis: "Notizen und Markierungen an Artikeln und Stellen, auf allen Geräten", zahl: () => meins.notizen.length },
-    { gruppe: "Meins", schluessel: "themen", titel: "Sammlungen", symbol: "fa-layer-group", seite: Themen, reiter: false,
+    { gruppe: "Meins", schluessel: "themen", titel: "Sammlungen", symbol: "fa-layer-group", seite: Themen, reiter: false, zurueck: "themen",
       hinweis: "Eigene Sammlungen von Artikeln aus allen Quellen, in Bereichen", zahl: () => themen.liste.length },
-    { gruppe: "Meins", schluessel: "buecher", titel: "Eigene Bücher", kurz: "Bücher", symbol: "fa-book-bookmark", seite: Buecher, reiter: false,
+    { gruppe: "Meins", schluessel: "buecher", titel: "Eigene Bücher", kurz: "Bücher", symbol: "fa-book-bookmark", seite: Buecher, reiter: false, zurueck: "buecher",
       hinweis: "Themen als Buch (EPUB und PDF): was gerade entsteht und das Regal der fertigen", zahl: () => buecher.regal?.fertig.length ?? 0 },
     { gruppe: "Meins", schluessel: "verlauf", titel: "Verlauf", symbol: "fa-clock-rotate-left", seite: Verlauf, reiter: false, hinweis: "Gelesenes und Gesuchtes, auf allen Geräten" },
     { gruppe: "App", schluessel: "schnittstelle", titel: "API", symbol: "fa-plug", seite: Schnittstelle, reiter: false,

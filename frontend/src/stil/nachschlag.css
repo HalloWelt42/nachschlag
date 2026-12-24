@@ -266,6 +266,7 @@
 /* Verweise ins Netz: je eine Zeile, lange Adressen enden mit Auslassung statt in Buchstabentürmen */
 .artikel-ueber dd li a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .artikel-ueber ul { margin: 0; padding-left: 1.1em; }
+.inhalt-wahl { position: relative; display: none; }
 /* schmaler: die Randspalte unter den Text, ohne Haften; noch schmaler fällt der Inhalt weg */
 @container artikelseite (max-width: 72rem) {
   .inhalt-stufe:has(> .artikel-kopf) { --spalte-rand: 0px; }
@@ -281,6 +282,7 @@
 @container artikelseite (max-width: 62rem) {
   .inhalt-stufe:has(> .artikel-kopf) { --spalte-inhalt: 0px; }
   .lesen > .inhalt { display: none; }
+  .inhalt-wahl { display: inline-flex; }           /* dafür der Inhalt auf Abruf bei den Werkzeugen (WIKI-109) */
   .inhalt-stufe:has(> .artikel-kopf) { --luecke-artikel: 0px; }
 }
 
@@ -1289,6 +1291,7 @@ button.buendel-kopf:hover { background: var(--flaeche-2); }
 .inhalt-tafel { position: fixed; z-index: 36; top: calc(64px + var(--rahmen-sicher-oben)); left: var(--a4); width: min(360px, calc(100vw - 2 * var(--a4)));
   max-height: calc(100dvh - 200px); overflow-y: auto; padding: var(--a3); border-radius: var(--r3); background: var(--flaeche);
   box-shadow: var(--schatten-schwebend), 0 0 0 1px var(--rand); }
+.inhalt-wahl .inhalt-tafel { position: absolute; top: calc(100% + var(--a2)); left: 0; max-height: 60vh; }
 .inhalt-tafel ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .inhalt-tafel a { display: flex; gap: var(--a2); padding: 6px var(--a2); border-radius: var(--r2); color: var(--text-2); text-decoration: none; }
 .inhalt-tafel li.unter a { padding-left: calc(var(--a2) + 1.6em); }
