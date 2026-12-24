@@ -15,12 +15,36 @@ export type Vorleseumfang = "abschnitt" | "alles";
 
 const ebene = (el: Element) => Number(el.tagName.slice(1));
 
-/** Der Text eines Teils ohne Fußnotenzeichen und Formeln, Leerraum zusammengezogen. */
-function nurText(el: Element): string {
-  const kopie = el.cloneNode(true) as Element;
-  kopie.querySelectorAll(NICHT_SPRECHEN).forEach((x) => x.remove());
-  return (kopie.textContent ?? "").replace(/\s+/g, " ").trim();
+/** Ein Stück Text in seinem Block; ohne Block, wenn die Stelle in keinem steht */
+interface Stueck { block: Element | null; text: string }
+
+/** Die Textstücke unter `wurzel` in der Reihenfolge der Seite, jede Stelle genau einmal (WIKI-114): ein Text gehört dem
+ *  innersten Block, in dem er steht (Absatz im Listenpunkt, Liste in der Liste). Geprüft wird am Text der Seite selbst,
+ *  mit allem, worin er steht: auch ein Stück mitten aus Code oder Tabelle bleibt draußen. `bereich` begrenzt auf eine
+ *  Markierung. */
+function textstuecke(wurzel: Element, bereich?: Range): Stueck[] {
+  const stuecke: Stueck[] = [];
+  const gang = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let k = gang.nextNode(); k; k = gang.nextNode()) {
+    const umbruch = k instanceof Element && k.tagName === "BR";          // trennt Wörter wie ein Leerzeichen
+    if (!(k instanceof Text || umbruch) || (bereich && !bereich.intersectsNode(k))) continue;
+    const el = k.parentElement;
+    if (!el || el.closest(KEIN_TEXT) || el.closest(NICHT_SPRECHEN)) continue;
+    let text = " ";
+    if (k instanceof Text) {
+      const von = bereich?.startContainer === k ? bereich.startOffset : 0;
+      text = k.data.slice(von, bereich?.endContainer === k ? bereich.endOffset : undefined);
+    }
+    const block = el.closest(BLOECKE);
+    const letztes = stuecke.at(-1);
+    if (letztes?.block === block) letztes.text += text;
+    else stuecke.push({ block, text });
+  }
+  return stuecke;
 }
+
+/** Leerraum zusammengezogen, Leeres weg, je Stück eine Zeile */
+const alsText = (stuecke: Stueck[]) => stuecke.map((s) => s.text.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
 
 /** Was vorgelesen wird: der Abschnitt `anker` (ohne Anker die Einleitung) mit seinen Unterabschnitten bis zur nächsten
  *  Überschrift derselben oder einer höheren Ebene, der ganze Artikel, oder ab dem Abschnitt bis zum Schluss (`ab_hier`,
@@ -36,16 +60,15 @@ export function vorlesetext(wurzel: HTMLElement, umfang: Vorleseumfang | "ab_hie
     const bis = umfang === "ab_hier" ? -1 : bloecke.findIndex((b, i) => i > von && b.matches(UEBERSCHRIFTEN) && ebene(b) <= grenze);
     auswahl = bloecke.slice(von, bis < 0 ? undefined : bis);
   }
-  return auswahl.map(nurText).filter(Boolean).join("\n");
+  const gewaehlt = new Set<Element | null>(auswahl);
+  return alsText(textstuecke(wurzel).filter((s) => gewaehlt.has(s.block)));
 }
 
 /** Der markierte Text, ohne das, was kein Fließtext ist; Absätze bleiben getrennt. */
 export function markierungstext(bereich: Range): string {
-  const huelle = document.createElement("div");
-  huelle.append(bereich.cloneContents());
-  huelle.querySelectorAll(KEIN_TEXT).forEach((x) => x.remove());
-  const bloecke = [...huelle.querySelectorAll(BLOECKE)];
-  return (bloecke.length ? bloecke.map(nurText) : [nurText(huelle)]).filter(Boolean).join("\n");
+  const um = bereich.commonAncestorContainer;
+  const wurzel = um instanceof Element ? um : um.parentElement;
+  return wurzel ? alsText(textstuecke(wurzel, bereich)) : "";
 }
 
 /** Den Satz im Text finden (ab dem zuletzt gefundenen) und hervorheben; gibt das erste Element des Satzes zurück. */
