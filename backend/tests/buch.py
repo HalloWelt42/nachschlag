@@ -125,6 +125,24 @@ def bauen(ordner: Path, name: str = "probe_de_all_2026-01", erzeuger: str = "mwo
     return datei
 
 
+def bauen_viele(ordner: Path, anzahl: int = 130, name: str = "probeviele_de_all_2026-02") -> Path:
+    """Viele Artikel mit demselben Wort: mehr Treffer, als eine Suche auf einmal liefert (WIKI-112); je mit Abschnitten."""
+    datei = ordner / f"{name}.zim"
+    absatz = "<p>" + "Der Marder jagt nachts und schläft am Tag in seinem Bau. " * 12 + "</p>"
+    with Creator(str(datei)).config_indexing(True, "deu") as c:
+        c.set_mainpath("Marder")
+        for schluessel, wert in (("Name", name.rsplit("_", 1)[0]), ("Title", "Marderlexikon"), ("Language", "deu"),
+                                 ("Description", "Buch mit vielen Treffern"), ("Date", "2026-02-15"), ("Scraper", "mwoffliner 1.17.4"),
+                                 ("Creator", "Tests"), ("Publisher", "Tests")):
+            c.add_metadata(schluessel, wert)
+        c.add_item(_Seite("Marder", "Marder", artikel("Marder", "Alle Marder in einem Buch.")))
+        for i in range(1, anzahl):
+            abschnitte = "".join(f'<h2 id="Teil_{n}">Teil {n}</h2>{absatz}' for n in range(1, 7))
+            naechster = f'<p>Weiter bei <a href="Revier_{i % (anzahl - 1) + 1}">Revier {i % (anzahl - 1) + 1}</a>.</p>'
+            c.add_item(_Seite(f"Revier_{i}", f"Revier {i}", seite(f"Revier {i}", f"<p>Ein Marder lebt im Revier {i}.</p>{naechster}{abschnitte}")))
+    return datei
+
+
 # ----- Probebuch Dokumentation (Aufbau devdocs2zim, Handbuch von PHP) ---------------------------------------------------
 
 def _doku_seite(titel: str, rumpf: str) -> str:

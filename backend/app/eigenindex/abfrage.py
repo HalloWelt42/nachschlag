@@ -56,8 +56,10 @@ def _snippet(roh: str) -> str:
     return html.escape(gerade(roh)).replace(_AUF, "<em>").replace(_ZU, "</em>")
 
 
-def suchen(datei: Path, frage: str, anzahl: int = 20) -> tuple[list[Fund], int]:
-    """Funde und Zahl der Treffer im Volltext (höchstens ZAEHLEN_BIS)."""
+def suchen(datei: Path, frage: str, anzahl: int = 20, ab: int = 0) -> tuple[list[Fund], int]:
+    """Funde ab der Stelle `ab` und Zahl der Treffer im Volltext (höchstens ZAEHLEN_BIS). Die Reihenfolge ist fest (bei
+    Gleichstand nach Nummer der Seite): die ersten Funde einer längeren Suche sind die der kürzeren, darum gibt es beim
+    Blättern nichts doppelt und nichts fehlt (WIKI-112)."""
     frage = frage.strip()
     if not frage:
         return [], 0
@@ -65,41 +67,44 @@ def suchen(datei: Path, frage: str, anzahl: int = 20) -> tuple[list[Fund], int]:
     try:
         funde: list[Fund] = []
         gesehen: set[int] = set()
+        bis_zu = ab + anzahl
 
         def nehmen(zeilen, stufe: Stufe, stelle) -> None:
             for z in zeilen:
-                if z["nr"] in gesehen or len(funde) >= anzahl:
+                if z["nr"] in gesehen or len(funde) >= bis_zu:
                     continue
                 gesehen.add(z["nr"])
                 funde.append(Fund(pfad=z["pfad"], titel=z["titel"], rubrik=z["rubrik"], ausschnitt=stelle(z), stufe=stufe))
 
         spalten = "nr, pfad, titel, rubrik, einleitung, text"
         nehmen(v.execute(f"SELECT {spalten} FROM seiten WHERE name = ? COLLATE NOCASE OR titel = ? COLLATE NOCASE "
-                         "ORDER BY length(titel) LIMIT ?", (frage, frage, anzahl)), "name", lambda z: _stelle(z, frage))
+                         "ORDER BY length(titel), nr LIMIT ?", (frage, frage, bis_zu)), "name", lambda z: _stelle(z, frage))
         # Wortanfang über die Indizes auf Name und Titel (ohne Groß und Klein); U+10FFFF liegt hinter jedem Zeichen
         bis = frage + chr(0x10FFFF)
         nehmen(v.execute(f"SELECT {spalten} FROM seiten WHERE (name >= ? COLLATE NOCASE AND name < ? COLLATE NOCASE) "
-                         "OR (titel >= ? COLLATE NOCASE AND titel < ? COLLATE NOCASE) ORDER BY length(titel), titel LIMIT ?",
-                         (frage, bis, frage, bis, anzahl)), "anfang", lambda z: _stelle(z, frage))
+                         "OR (titel >= ? COLLATE NOCASE AND titel < ? COLLATE NOCASE) ORDER BY length(titel), titel, nr LIMIT ?",
+                         (frage, bis, frage, bis, bis_zu)), "anfang", lambda z: _stelle(z, frage))
 
         gesamt = 0
         suchausdruck = ausdruck(frage)
-        if suchausdruck and len(funde) < anzahl:
+        if suchausdruck:
             try:
-                gewichte = ", ".join(str(g) for g in GEWICHTE)
-                zeilen = v.execute(
-                    f"SELECT s.nr, s.pfad, s.titel, s.rubrik, snippet(volltext, -1, char(2), char(3), ' ... ', 24) AS stelle "
-                    f"FROM volltext JOIN seiten s ON s.nr = volltext.rowid LEFT JOIN fragen f ON f.nr = s.nr "
-                    f"WHERE volltext MATCH ? ORDER BY bm25(volltext, {gewichte}) - COALESCE(f.gewicht, 0) * {STIMMEN_ZAEHLEN} "
-                    f"LIMIT ?", (suchausdruck, anzahl + len(gesehen))).fetchall()
-                nehmen(zeilen, "volltext", lambda z: _snippet(z["stelle"]))
+                if len(funde) < bis_zu:
+                    gewichte = ", ".join(str(g) for g in GEWICHTE)
+                    zeilen = v.execute(
+                        f"SELECT s.nr, s.pfad, s.titel, s.rubrik, snippet(volltext, -1, char(2), char(3), ' ... ', 24) AS stelle "
+                        f"FROM volltext JOIN seiten s ON s.nr = volltext.rowid LEFT JOIN fragen f ON f.nr = s.nr "
+                        f"WHERE volltext MATCH ? ORDER BY bm25(volltext, {gewichte}) - COALESCE(f.gewicht, 0) * {STIMMEN_ZAEHLEN}, s.nr "
+                        f"LIMIT ?", (suchausdruck, bis_zu + len(gesehen))).fetchall()
+                    nehmen(zeilen, "volltext", lambda z: _snippet(z["stelle"]))
                 gesamt = v.execute("SELECT COUNT(*) FROM (SELECT 1 FROM volltext WHERE volltext MATCH ? LIMIT ?)",
                                    (suchausdruck, ZAEHLEN_BIS)).fetchone()[0]
             except sqlite3.OperationalError:
                 pass                                       # Ausdruck, den der Volltext nicht versteht: nur die Namen
-        for f in funde:
+        seite = funde[ab:]
+        for f in seite:
             f.frage = _fragezahlen(v, f.pfad)
-        return funde, max(gesamt, len(funde))
+        return seite, max(gesamt, len(funde))
     finally:
         v.close()
 

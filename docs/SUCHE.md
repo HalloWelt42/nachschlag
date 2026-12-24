@@ -132,6 +132,14 @@ fehlenden Feldern (Schlagwörter, Stimmen, Autoren, Rubriken).
     geltende Fassung ohne Kategoriendatei einen Auftrag ein; ein Abzug älter als 30 Tage wird dabei neu geladen. Wird
     eine Fassung entfernt (gelöscht oder nach der Frist des Bücherladers), gehen ihre Kategorien mit.
 
+19. **Alle Treffer einer Quelle (WIKI-112):** "Alle aus dieser Quelle" lädt beim Rollen nach, bis alle Treffer da sind.
+    `GET /api/v1/suche` nimmt dafür `ab` (0 beginnt) und nennt in `weiter` die nächste Stelle, leer am Ende. Die Folge im
+    Index ist fest, auch bei gleich guten Treffern; der Anfang bringt dazu alle Treffer der Bedeutungssuche.
+20. **Wiederkommen (WIKI-111):** Mit Zurück oder "Alle Treffer" steht die Suche da, wie man sie verlassen hat: Treffer,
+    abgewählte Quellen, "nur in dieser Quelle" und die Stelle in der Liste. Der Stand gehört zum Eintrag im Verlauf des
+    Browsers (`lib/rueckkehr.ts`); was beim Verlassen noch suchte, wird nachgeholt. Dieselbe Frage neu gestellt beginnt
+    von vorn.
+
 ## Reihenfolge des Baus
 
 Jeder Schritt wird einzeln ausgerollt und ist sofort nutzbar.

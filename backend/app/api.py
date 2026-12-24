@@ -118,10 +118,12 @@ def router(geruest: Geruest, bibliothek: Bibliothek, leser: Artikelleser, suche:
                      wege: Literal["beide", "bedeutung", "index"] = "beide",
                      anzahl: int = Query(20, ge=1, le=50),
                      nachliefern: bool = Query(False, description="nach `bedeutung_ausstehend`: länger auf die "
-                                                                  "Bedeutungssuche warten (WIKI-98)")) -> Suchergebnis:
+                                                                  "Bedeutungssuche warten (WIKI-98)"),
+                     ab: int | None = Query(None, ge=0, le=100_000, description="blättern: ab dieser Stelle des Index, 0 "
+                                            "beginnt; die nächste Stelle steht in `weiter` (WIKI-112)")) -> Suchergebnis:
         """Index immer, Bedeutung dazu, gemischt nach Rang; `nur_index` und `hinweis`, wenn die Bedeutungssuche nicht
         antwortete, `bedeutung_ausstehend`, wenn sie noch läuft. Kein Fehler: auch dann kommt 200."""
-        return await suche.suchen(frage, buecher, anzahl, wege, nachliefern)
+        return await suche.suchen(frage, buecher, anzahl, wege, nachliefern, ab)
 
     @r.get("/inhalt/medien/{buch}/{pfad:path}", dependencies=lesen)
     async def medien(buch: str, pfad: str, gross: bool = Query(False, description="das große Bild des Bildholers, wenn "

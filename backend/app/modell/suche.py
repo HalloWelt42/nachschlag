@@ -46,6 +46,7 @@ class Suchergebnis(BaseModel):
     bedeutung_angebunden: bool = Field(False, description="eine Bedeutungssuche ist eingerichtet (ohne ist nur Index der gewollte Betrieb)")
     zeiten: Zeiten
     index_gesamt: int = Field(0, description="geschätzte Zahl der Treffer im Index")
+    weiter: int | None = Field(None, description="beim Blättern (`ab`): die Stelle, ab der es weitergeht; leer: das war alles")
 
 
 class Vorschlag(BaseModel):

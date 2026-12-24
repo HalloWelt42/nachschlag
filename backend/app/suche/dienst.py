@@ -63,25 +63,25 @@ class Suche:
         alle = (await self._bib.stand()).buecher if auswahl or self._nutzbare is None else await self._nutzbare()
         return [b for b in alle if durchsuchbar(b, self._eigen) and (not auswahl or b.kennung in auswahl)]
 
-    def _eigen_suchen(self, b: Buch, frage: str, anzahl: int) -> tuple[list[Treffer], int] | None:
+    def _eigen_suchen(self, b: Buch, frage: str, anzahl: int, ab: int) -> tuple[list[Treffer], int] | None:
         """Treffer aus dem eigenen Index des Buchs (Ausschnitte aus dem Index, ohne das Buch zu lesen); None ohne ihn."""
         datei = self._eigen.datei(b.kennung)
         if datei is None:
             return None
-        funde, gesamt = abfrage.suchen(datei, frage, anzahl)
+        funde, gesamt = abfrage.suchen(datei, frage, anzahl, ab)
         return [Treffer(buch=b.kennung, pfad=f.pfad, titel=f.titel, ausschnitt=f.ausschnitt, wege=["index"], rang=_rang(platz),
-                        frage=f.frage) for platz, f in enumerate(funde, 1)], gesamt
+                        frage=f.frage) for platz, f in enumerate(funde, ab + 1)], gesamt
 
-    async def _index(self, buecher: list[Buch], frage: str, anzahl: int) -> tuple[list[Treffer], int]:
-        """Treffer aller gewählten Bücher, je Buch nach Platz gerankt (die Indizes verschiedener Bücher sind nicht
-        vergleichbar; der Platz schon)."""
-        def suchen(b: Buch) -> tuple[list[Treffer], int]:
-            if (eigen := self._eigen_suchen(b, frage, anzahl)) is not None:
-                return eigen
+    async def _index(self, buecher: list[Buch], frage: str, anzahl: int, ab: int = 0) -> tuple[list[Treffer], int, bool]:
+        """Treffer aller gewählten Bücher ab der Stelle `ab`, je Buch nach Platz gerankt (die Indizes verschiedener Bücher
+        sind nicht vergleichbar; der Platz schon), ihre Gesamtzahl und ob dahinter noch welche kommen."""
+        def suchen(b: Buch) -> tuple[list[Treffer], int, bool]:
+            if (eigen := self._eigen_suchen(b, frage, anzahl, ab)) is not None:
+                return *eigen, len(eigen[0]) == anzahl
             a = self._bib.archiv(b.kennung)
-            pfade, gesamt = index.volltext(a, frage, 0, anzahl)
+            pfade, gesamt = index.volltext(a, frage, ab, anzahl)
             treffer, gesehen = [], set()
-            for platz, pfad in enumerate(pfade, 1):
+            for platz, pfad in enumerate(pfade, ab + 1):
                 try:
                     # Weiterleitungen und Sprungseiten (Vulpes_vulpes -> Rotfuchs) zeigen auf ihr Ziel; jedes Ziel einmal
                     ziel, _, anker = (self._bib.weiterleitung(b.kennung, pfad) or pfad).partition("#")
@@ -94,25 +94,30 @@ class Suche:
                 gesehen.add(ziel)
                 treffer.append(Treffer(buch=b.kennung, pfad=ziel, anker=anker, titel=e.title, ausschnitt=index.ausschnitt(inhalt, frage),
                                        wege=["index"], rang=_rang(platz)))
-            return treffer, gesamt
+            return treffer, gesamt, len(pfade) == anzahl   # Stellen im Index, nicht die davon gezeigten Seiten
 
         ergebnisse = await asyncio.gather(*(asyncio.to_thread(suchen, b) for b in buecher))
-        return [t for liste, _ in ergebnisse for t in liste], sum(g for _, g in ergebnisse)
+        return ([t for liste, _, _ in ergebnisse for t in liste], sum(g for _, g, _ in ergebnisse),
+                any(mehr for _, _, mehr in ergebnisse))
 
     async def suchen(self, frage: str, buecher: list[str] | None = None, anzahl: int = 20,
-                     wege: str = "beide", nachliefern: bool = False) -> Suchergebnis:
+                     wege: str = "beide", nachliefern: bool = False,
+                     ab: int | None = None) -> Suchergebnis:
         """`nachliefern`: die Nachfrage, nachdem die Bedeutungssuche nicht rechtzeitig antwortete; sie wartet länger
-        (Einstellung) auf dieselbe Anfrage."""
+        (Einstellung) auf dieselbe Anfrage. `ab`: blättern (WIKI-112), ab dieser Stelle des Index, 0 beginnt. Beim
+        Blättern fällt nichts unter den Tisch: der Anfang bringt alle Treffer beider Wege (auch mehr als `anzahl`), jede
+        weitere Seite die nächsten aus dem Index; `weiter` nennt die Stelle danach."""
         gewaehlt = await self._buecher(buecher or [])
         start = time.perf_counter()
         angebunden = self._bedeutung.buecher()
         im_umfang = {b.kennung for b in gewaehlt}
-        bedeutungsbuecher = [k for k in angebunden if k in im_umfang] if wege in ("beide", "bedeutung") else []
+        bedeutungsbuecher = [k for k in angebunden if k in im_umfang] if wege in ("beide", "bedeutung") and not ab else []
         warten = self._nachliefern_s() if nachliefern else self._warten()
         aufgabe = (asyncio.create_task(self._laufend.suchen(frage, anzahl, bedeutungsbuecher, warten))
                    if bedeutungsbuecher else None)
         try:
-            index_treffer, gesamt = await self._index(gewaehlt, frage, anzahl) if wege != "bedeutung" else ([], 0)
+            index_treffer, gesamt, mehr = (await self._index(gewaehlt, frage, anzahl, ab or 0) if wege != "bedeutung"
+                                           else ([], 0, False))
         except BaseException:
             if aufgabe:
                 aufgabe.cancel()
@@ -154,14 +159,17 @@ class Suche:
                                                rang=w_bedeutung * _rang(platz))
             if beste is None:
                 beste = gemischt[schluessel].model_copy()
-        liste = sorted(gemischt.values(), key=lambda t: t.rang, reverse=True)[:anzahl]
+        liste = sorted(gemischt.values(), key=lambda t: t.rang, reverse=True)
+        if ab is None:
+            liste = liste[:anzahl]
         if self._bilder is not None:                      # Leitbild je Treffer (WIKI-19), gleichzeitig gelesen
             for t, bild in zip(liste, await asyncio.gather(*(self._bilder.bild(t.buch, t.pfad) for t in liste)), strict=True):
                 t.bild = t.bild or bild
         return Suchergebnis(frage=frage, treffer=liste, beste_stelle=beste, nur_index=not stellen, hinweis=hinweis,
                             bedeutung_ausstehend=ausstehend,
                             bedeutung_angebunden=bool(angebunden),
-                            zeiten=Zeiten(index_ms=index_ms, bedeutung_ms=bedeutung_ms), index_gesamt=gesamt)
+                            zeiten=Zeiten(index_ms=index_ms, bedeutung_ms=bedeutung_ms), index_gesamt=gesamt,
+                            weiter=ab + anzahl if ab is not None and mehr else None)
 
     async def vorschlaege(self, anfang: str, buecher: list[str] | None = None, anzahl: int = 8) -> list[Vorschlag]:
         """Titel zum Getippten aus allen gewählten Büchern, gemeinsam geordnet (vorschlaege.py, WIKI-93): der genaue
